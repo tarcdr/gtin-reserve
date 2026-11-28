@@ -127,7 +127,7 @@ export default function Authenticated({ user, header, pageIdentity = null, onExp
                                                 </span>
                                             </Dropdown.Trigger>
 
-                                            <Dropdown.Content>
+                                            <Dropdown.Content align="left" width="64">
                                                 <Dropdown.Link href={route('overview.products')}>Overview Products</Dropdown.Link>
                                                 <Dropdown.Link href={route('product.new')} className="text-green-900 font-extrabold hover:bg-green-50">
                                                     New Product
@@ -167,13 +167,13 @@ export default function Authenticated({ user, header, pageIdentity = null, onExp
                                                 </span>
                                             </Dropdown.Trigger>
 
-                                            <Dropdown.Content>
+                                            <Dropdown.Content align="left" width="64">
                                                 <Dropdown.Link href={route('overview.bs')}>Overview Business Supply</Dropdown.Link>
                                                 <Dropdown.Link href={route('business-supply.new')} className="text-green-900 font-extrabold hover:bg-green-50">
-                                                    NEW BUSINESS SUPPLY
+                                                    New Business Supply
                                                 </Dropdown.Link>
                                                 <Dropdown.Link href={route('business-supply.existing')} className="text-green-900 font-extrabold hover:bg-green-50">
-                                                    EXISTING BUSINESS SUPPLY
+                                                    Existing Business Supply
                                                 </Dropdown.Link>
                                             </Dropdown.Content>
                                         </Dropdown>
@@ -347,14 +347,14 @@ export default function Authenticated({ user, header, pageIdentity = null, onExp
                             active={route().current('business-supply.new')}
                             className="text-green-900 font-extrabold hover:text-green-800 hover:bg-green-50 focus:text-green-800 focus:bg-green-50 rounded-md"
                         >
-                            NEW BUSINESS SUPPLY
+                            New Business Supply
                         </ResponsiveNavLink>
                         <ResponsiveNavLink
                             href={route('business-supply.existing')}
                             active={route().current('business-supply.existing')}
                             className="text-green-900 font-extrabold hover:text-green-800 hover:bg-green-50 focus:text-green-800 focus:bg-green-50 rounded-md"
                         >
-                            EXISTING BUSINESS SUPPLY
+                            Existing Business Supply
                         </ResponsiveNavLink>
                         <ResponsiveNavLink
                             href={route('report')}

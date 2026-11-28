@@ -11,7 +11,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const require = createRequire(import.meta.url);
 const result = await build({
     stdin: {
-        contents: "export { default as Page } from './resources/js/Pages/PackMaterial/SemiFgLv1Bom.jsx'; export { default as Form } from './resources/js/Components/BomMaterialForm.jsx'; export { default as RawPage } from './resources/js/Pages/ExistingComponents/RawNew.jsx'; export { default as ExistingPage } from './resources/js/Pages/ExistingComponents/Select.jsx'; export { default as LevelForm } from './resources/js/Components/MaterialLevelForm.jsx'; export { ExportTabHistoryContent, formatAuditTime } from './resources/js/Components/ExportTabHistory.jsx'; export { default as UserManagement } from './resources/js/Pages/Admin/UserManagement.jsx'; export { default as NavLayout } from './resources/js/Layouts/AuthenticatedLayout.jsx';",
+        contents: "export { default as ProductPage } from './resources/js/Pages/Product/Detail.jsx'; export { default as Page } from './resources/js/Pages/PackMaterial/SemiFgLv1Bom.jsx'; export { default as Form } from './resources/js/Components/BomMaterialForm.jsx'; export { default as RawPage } from './resources/js/Pages/ExistingComponents/RawNew.jsx'; export { default as ExistingPage } from './resources/js/Pages/ExistingComponents/Select.jsx'; export { default as LevelForm } from './resources/js/Components/MaterialLevelForm.jsx'; export { ExportTabHistoryContent, formatAuditTime } from './resources/js/Components/ExportTabHistory.jsx'; export { default as UserManagement } from './resources/js/Pages/Admin/UserManagement.jsx'; export { default as NavLayout } from './resources/js/Layouts/AuthenticatedLayout.jsx';",
         resolveDir: root,
     },
     bundle: true, write: false, platform: 'node', format: 'cjs', packages: 'external', jsx: 'automatic',
@@ -46,7 +46,7 @@ const result = await build({
 });
 const module = { exports: {} };
 new Function('require', 'module', 'exports', result.outputFiles[0].text)(require, module, module.exports);
-const { Page, Form, RawPage, ExistingPage, LevelForm, NavLayout, UserManagement, ExportTabHistoryContent, formatAuditTime } = module.exports;
+const { ProductPage, Page, Form, RawPage, ExistingPage, LevelForm, NavLayout, UserManagement, ExportTabHistoryContent, formatAuditTime } = module.exports;
 const input = {
     fgMaterialId: 'FG1', fgBomId: 'BFG1', semiFgLv2BomId: 'BL2', semiFgLvBomId: 'BL1', levelMaterialId: 'L1',
     componentId: '400200004', mattype: '4', subMattype: '0', productCat: '40', productSubCat: '4002',
@@ -275,4 +275,57 @@ test('settings history distinguishes loading, errors, empty data, and renders UT
     assert.match(html, /27 รายการ/);
     assert.equal(formatAuditTime(null), '—');
     assert.equal(formatAuditTime('invalid'), '—');
+});
+
+
+test('completed new Semi FG disables Existing add actions; INS remains available', () => {
+    globalThis.route = name => name;
+    try {
+        const renderProduct = status => renderToStaticMarkup(React.createElement(ProductPage, {
+            auth: { user: { user_login: 'tester' } }, InputData: {
+                materialId: 'FG', bomId: 'BFG', fgStatus: 'INS', mattype: '1',
+                semiFgLv2: { bomId: 'BL2', statusRow: status },
+                existingLevelAvailability: { level1: { ready: true }, level2: { ready: true } },
+            },
+        }));
+        for (const status of ['COM', 'ETS']) {
+            const html = renderProduct(status);
+            for (const level of [1, 2]) assert.match(html, new RegExp(`<button[^>]* disabled=""[^>]*>CREATE SEMI FG LEVEL ${level} BY EXISTING</button>`));
+            assert.match(html, /View Semi FG Level 2/);
+        }
+        const html = renderProduct('INS');
+        for (const level of [1, 2]) assert.doesNotMatch(html, new RegExp(`<button[^>]* disabled=""[^>]*>CREATE SEMI FG LEVEL ${level} BY EXISTING</button>`));
+    } finally { delete globalThis.route; }
+});
+
+test('Existing BOM Delete is disabled by a closed context or closed material status', () => {
+    for (const scope of ['level1', 'level2']) for (const gate of [{ canWrite: false, idStatus: 'INS' }, { canWrite: true, idStatus: 'COM' }]) {
+        const html = renderToStaticMarkup(React.createElement(ExistingPage, {
+            auth: { user: { user_login: 'tester' } }, scope, mode: 'view',
+            context: { fgMaterialId: 'FG', fgBomId: 'BFG', canWrite: gate.canWrite },
+            selected: { code: 'BOM', status: 'INS', userCreate: 'tester', idStatus: gate.idStatus }, backUrl: '/fg',
+        }));
+        assert.match(html, /<button[^>]* disabled=""[^>]*>DELETE<\/button>/);
+        assert.match(html, />BACK<\/button>/);
+    }
+});
+
+
+test('FG Complete disables New LV2 Delete even if the level response still says INS', () => {
+    globalThis.route = name => name;
+    try {
+        for (const fgStatus of ['COM', 'ETS']) {
+            const html = renderToStaticMarkup(React.createElement(ProductPage, {
+                auth: { user: { user_login: 'tester' } }, InputData: {
+                    materialId: 'FG', bomId: 'BFG', fgStatus, mattype: '1',
+                    semiFgLv2: { bomId: 'BL2', statusRow: 'INS' },
+                    existingLevelAvailability: { level1: { ready: true }, level2: { ready: true } },
+                },
+            }));
+            assert.match(html, /<button[^>]* disabled=""[^>]*>\s*DELETE SEMI FG LV2\s*<\/button>/);
+            const view = html.match(/<button[^>]*>View Semi FG Level 2<\/button>/)?.[0];
+            assert.ok(view);
+            assert.doesNotMatch(view, / disabled=""/);
+        }
+    } finally { delete globalThis.route; }
 });

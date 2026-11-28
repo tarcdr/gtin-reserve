@@ -26,6 +26,20 @@ class BomContextService
         return $result;
     }
 
+    public function hasClosedNewLevel(int $level, string $fgBomId, ?string $parentLv2BomId = null, bool $lock = false): bool
+    {
+        $db = DB::connection('oracle');
+        $column = "SEMI_FG_LV{$level}_BOM_ID";
+        $query = $db->table("PROJ1_2_DML_SEMI_L{$level}_BOM")->whereRaw('TRIM(FG_BOM_ID) = ?', [$fgBomId]);
+        if ($level === 1 && $parentLv2BomId) $query->whereRaw('TRIM(SEMI_FG_LV2_BOM_ID) = ?', [$parentLv2BomId]);
+        $boms = ($lock ? $query->lockForUpdate() : $query)->get();
+        $ids = $boms->map(fn ($row) => trim((string) (array_change_key_case((array) $row, CASE_UPPER)[$column] ?? '')))->filter()->all();
+        if (!$ids) return false;
+        $query = $db->table("PROJ1_2_DML_SEMI_L{$level}_ID")->whereRaw('TRIM(FG_BOM_ID) = ?', [$fgBomId])->whereIn(DB::raw("TRIM({$column})"), $ids);
+        $materials = ($lock ? $query->lockForUpdate() : $query)->get();
+        return $boms->concat($materials)->contains(fn ($row) => in_array(strtoupper(trim((string) (array_change_key_case((array) $row, CASE_UPPER)['STATUS_ROW'] ?? ''))), ['COM', 'ETS'], true));
+    }
+
     public function level(int $level, string $fgBomId, ?string $bomId = null, bool $lock = false, bool $existingOnly = false, ?string $parentLv2BomId = null): ?array
     {
         $db = DB::connection('oracle');

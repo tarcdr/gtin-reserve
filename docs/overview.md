@@ -38,3 +38,11 @@ Save/Cancel returns to the original header using all three keys. A missing/ineli
 Products groups only contiguous identical parent prefixes using rowSpan, while retaining every component/status/action row and duplicates. Export merges the same parent cells and retains text flags 1/0/—. Products displays read-only checkboxes only for source Y/N; NULL and unknown values remain text. BS retains its current behavior.
 
 Additional verification: `node --test tests/js/overviewTable.test.mjs`. Browser checks use a separate in-memory SQLite fixture for parent selection and Raw forms; live Oracle checks are read-only.
+
+## Fresh page entry — 2026-11-28
+
+Dashboard, Overview Products and Overview Business Supply now send private/no-store responses. Returning through browser Back/Forward or restoring a BFCache page triggers a fresh full request for those three paths. Initial loads do not issue an additional request; paired history/BFCache events are deduplicated. Unrelated form pages keep their existing navigation behavior.
+
+The requested source-summary recalculation is **not yet installed or called**. The application Oracle connection timed out (ORA-12170), and the local oracle-xe database contains no PROJ1 objects. The original Phase 2/2026 files were inspected: `Proj1_2_SUMMARY_DETAIL_D.sql` creates sample summary rows, and the inspected `Script_Create_Procedure_PROJ1_2_SAVE_INDEX_SEC_FG.sql` / `..._BS.sql` insert NULL values. These are not valid refresh implementations and must not be called on report entry.
+
+Handoff for Tao: once the real recalculation SQL is available, call the Dashboard refresh before reading announcements/summary, and call the Products/Business Supply Overview refresh before opening the existing read-only snapshot. This must run on every entry, including pagination and fresh history requests. Refresh failure must be reported rather than presented as a successful fresh summary. Keep refresh writes outside the Overview read-only transaction. Confirm the source counting rules, SAP-success date/status mapping, header identity and BUILT/COMPLETE rules against the actual schema before implementing the procedures. No recalculation procedure, business data changes, or direct message to Tao has been made in this step.

@@ -43,13 +43,13 @@ Route::get('/', function () {
 });
 
 Route::middleware(['auth', \App\Http\Middleware\OverviewFlow::class])->group(function () {
-    Route::get('/dashboard', [DashboardController::class, 'view'])->name('dashboard');
+    Route::get('/dashboard', [DashboardController::class, 'view'])->middleware(\App\Http\Middleware\FreshReportPage::class)->name('dashboard');
 
     Route::get('/overview/products/add/{action}', [OverviewController::class, 'add'])->whereNumber('action')->name('overview.products.add');
 
     foreach (['products', 'bs'] as $kind) {
         Route::get('/overview/'.$kind, [OverviewController::class, 'show'])
-            ->defaults('kind', $kind)->name('overview.'.$kind);
+            ->defaults('kind', $kind)->middleware(\App\Http\Middleware\FreshReportPage::class)->name('overview.'.$kind);
         Route::get('/overview/'.$kind.'/export', [OverviewController::class, 'export'])
             ->defaults('kind', $kind)->name('overview.'.$kind.'.export');
     }

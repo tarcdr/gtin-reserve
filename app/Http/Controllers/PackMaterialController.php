@@ -560,16 +560,24 @@ class PackMaterialController extends Controller
       'Semi FG LV2 BOM ID is required.'
     );
 
-    return $this->callDeleteProcedure('PROJ1_2_DEL_BOM_SEMI_L2', [
-      'P_FG_BOM_ID' => $fgBomId,
-      'P_SEMI_FG_LV2_BOM_ID' => $semiFgLv2BomId,
-      'P_USER_ROLE' => (string) ($userRole ?: 'GTIN'),
-      'P_USER' => (string) ($userLogin ?: 'system'),
-    ], [
-      'ownerLevel' => 'semiFgLv2',
-      'fgBomId' => $fgBomId,
-      'semiFgLv2BomId' => $semiFgLv2BomId,
-    ]);
+    return DB::connection('oracle')->transaction(function () use ($data, $fgBomId, $semiFgLv2BomId, $userLogin, $userRole) {
+      $service = app(\App\Services\ExistingComponentService::class);
+      $context = $service->context('semi2', [
+        'fgMaterialId' => $this->requireDeleteValue($this->firstFilledString($data, ['fgMaterialId', 'referentMaterialId']), 'fgMaterialId', 'FG Material ID is required.'),
+        'fgBomId' => $fgBomId, 'semiFgLv2BomId' => $semiFgLv2BomId,
+      ], true);
+      $service->requireWritable($context);
+      return $this->callDeleteProcedure('PROJ1_2_DEL_BOM_SEMI_L2', [
+        'P_FG_BOM_ID' => $fgBomId,
+        'P_SEMI_FG_LV2_BOM_ID' => $semiFgLv2BomId,
+        'P_USER_ROLE' => (string) ($userRole ?: 'GTIN'),
+        'P_USER' => (string) ($userLogin ?: 'system'),
+      ], [
+        'ownerLevel' => 'semiFgLv2',
+        'fgBomId' => $fgBomId,
+        'semiFgLv2BomId' => $semiFgLv2BomId,
+      ]);
+    });
   }
 
   protected function deleteSemiFgLv2ComponentBom(array $data, ?string $userLogin = null, ?string $userRole = null): array

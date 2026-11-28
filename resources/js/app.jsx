@@ -1,4 +1,8 @@
 import './bootstrap';
+import { installFreshPageNavigation } from './Utils/freshPageNavigation';
+
+const removeFreshPageNavigation = installFreshPageNavigation();
+if (import.meta.hot) import.meta.hot.dispose(removeFreshPageNavigation);
 import '../css/app.css';
 
 import { createRoot } from 'react-dom/client';

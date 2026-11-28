@@ -163,3 +163,14 @@ Isolated Oracle verification:
 It creates random `GTIN_SET_QA_*` objects, verifies repeatable upgrade, legacy data
 preservation, concurrent writers, duplicate clicks, fresh-install SQL and UTC
 history, then removes its own objects. It never changes the real settings table.
+
+## Completion gates and navigation sizing — 2026-11-28
+
+- Existing LV1/LV2 operations now respect the corresponding New level's COM/ETS state. LV1 additionally respects its New LV2 parent. The FG page disables the Existing create buttons and the Existing BOM detail disables Delete; server-side Save/Delete re-read and lock the relevant New BOM/ID rows before allowing mutation. Closed records in another FG or LV2 parent do not affect the current path. Existing attachment ID status also prevents deletion when COM/ETS.
+- New LV2 Delete and New LV1 create/delete controls use the same closed-parent state. View remains available.
+- Product and Business Supply dropdowns are left-aligned, 16rem wide and capped to the viewport; item text can wrap inside the panel. Business Supply items use “New Business Supply” and “Existing Business Supply” on desktop/mobile.
+- Related regression: 101 PHP tests / 1106 assertions and 26 JavaScript tests pass. Production build passes. Browser access host remains unavailable, so live dropdown screenshots were not verified. No schema, procedure or business data changes were required.
+
+### FG completion also locks New LV2 deletion
+
+The New LV2 Delete button now checks FG COM/ETS as well as the LV2 state, including when the local LV2 snapshot still reports INS. View remains enabled. The New LV2 delete endpoint resolves and locks the saved FG/LV2 context in a transaction and rejects a closed FG or LV2 before calling the deletion procedure; submitted status fields cannot bypass this check. Regression passes: 106 PHP tests / 1130 assertions, 27 JavaScript tests and production build. No application data or database definitions were changed.
