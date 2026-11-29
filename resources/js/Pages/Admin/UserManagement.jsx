@@ -33,11 +33,12 @@ export default function UserManagement({ auth, users = [], roles = [], employees
     };
     const currentLogin = auth?.user?.user_login;
 
+    const defaultRole = roles.includes('rd') ? 'rd' : (roles[0] || '');
     const createForm = useForm({
         employee_id: '',
         employee_name: '',
         user_login: '',
-        role: 'rd',
+        role: defaultRole,
         is_active: true,
         password: '',
         password_confirmation: '',
@@ -45,9 +46,13 @@ export default function UserManagement({ auth, users = [], roles = [], employees
 
     const editForm = useForm({
         employee_name: '',
-        role: 'rd',
+        role: defaultRole,
         is_active: true,
     });
+
+    useEffect(() => {
+        if (!roles.includes(createForm.data.role)) createForm.setData('role', defaultRole);
+    }, [roles, createForm.data.role, defaultRole]);
 
     const passwordForm = useForm({
         password: '',
@@ -83,7 +88,7 @@ export default function UserManagement({ auth, users = [], roles = [], employees
         setEditingUser(user);
         editForm.setData({
             employee_name: user.employee_name || '',
-            role: user.role?.trim().toLowerCase() || 'rd',
+            role: user.role?.trim().toLowerCase() || defaultRole,
             is_active: Boolean(user.is_active),
         });
     };
@@ -151,7 +156,7 @@ export default function UserManagement({ auth, users = [], roles = [], employees
             route('admin.users.update', user.user_login),
             {
                 employee_name: user.employee_name || '',
-                role: user.role?.trim().toLowerCase() || 'rd',
+                role: user.role?.trim().toLowerCase() || defaultRole,
                 is_active: !user.is_active,
             },
             { preserveScroll: true }
@@ -297,7 +302,7 @@ export default function UserManagement({ auth, users = [], roles = [], employees
                             </div>
 
                             <div className="md:col-span-2 flex justify-end">
-                                <PrimaryButton disabled={createForm.processing}>Create User</PrimaryButton>
+                                <PrimaryButton disabled={createForm.processing || roles.length === 0}>Create User</PrimaryButton>
                             </div>
                         </form>
                     </div>

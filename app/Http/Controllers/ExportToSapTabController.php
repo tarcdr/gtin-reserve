@@ -15,6 +15,7 @@ class ExportToSapTabController extends Controller
         return response()->json([
             'enabled' => $enabled,
             'canAccess' => $enabled || $request->user()->isAdmin(),
+            'buttonPermissions' => app(\App\Services\ButtonPermissionService::class)->forUser($request->user()),
         ])->header('Cache-Control', 'no-store');
     }
 

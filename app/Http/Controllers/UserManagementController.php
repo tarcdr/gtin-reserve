@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Employee;
 use App\Models\User;
 use App\Services\AppSettingsService;
+use App\Services\RoleService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -42,7 +43,7 @@ class UserManagementController extends Controller
         return Inertia::render('Admin/UserManagement', [
             'exportToSapTabEnabled' => app(AppSettingsService::class)->exportTabEnabled(),
             'users' => $users,
-            'roles' => User::ROLES,
+            'roles' => app(RoleService::class)->names(),
             'employees' => $employees,
         ]);
     }
@@ -60,7 +61,7 @@ class UserManagementController extends Controller
             'employee_id' => ['required', 'string', 'max:255'],
             'employee_name' => ['required', 'string', 'max:255'],
             'user_login' => ['required', 'string', 'max:255', 'unique:proj1_user,user_login'],
-            'role' => ['required', Rule::in(User::ROLES)],
+            'role' => ['required', Rule::in(app(RoleService::class)->names())],
             'is_active' => ['required', 'boolean'],
             'password' => ['required', 'confirmed', Password::defaults()],
         ]);
@@ -90,7 +91,7 @@ class UserManagementController extends Controller
 
         $validated = $request->validate([
             'employee_name' => ['required', 'string', 'max:255'],
-            'role' => ['required', Rule::in(User::ROLES)],
+            'role' => ['required', Rule::in(app(RoleService::class)->names())],
             'is_active' => ['required', 'boolean'],
         ]);
 

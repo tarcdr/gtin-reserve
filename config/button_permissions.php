@@ -3,7 +3,7 @@
 return [
     'roles' => ['admin', 'npd', 'rd', 'pur', 'sc', 'gtin', 'oth'],
     'tables' => [
-        'proj1_2_role_privs_button_npd' => [
+        'proj1_2_role_privis_button_npd' => [
             'B001' => 'button_FG_Save',
             'B002' => 'button_FG_Comp_Exist_Add',
             'B003' => 'button_FG_Comp_New_Add',
@@ -44,7 +44,7 @@ return [
             'B038' => 'button_Semi_FG_LV1_Comp_New_Del2',
             'B039' => 'button_Semi_FG_LV1_Comp_New_Edit',
         ],
-        'proj1_2_role_privs_button_bs' => [
+        'proj1_2_role_privis_button_bs' => [
             'BS001' => 'button_BS_Generate_BS_ID',
             'BS002' => 'button_BS_Save_BS_ID',
             'BS003' => 'button_BS_Reset_BS_ID',

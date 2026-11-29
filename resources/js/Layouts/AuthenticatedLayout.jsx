@@ -1,3 +1,4 @@
+import { ButtonPermissionContext } from '@/Utils/ButtonPermissionContext';
 import { useEffect, useState } from 'react';
 import ApplicationLogo from '@/Components/ApplicationLogo';
 import Dropdown from '@/Components/Dropdown';
@@ -48,6 +49,8 @@ export default function Authenticated({ user, header, pageIdentity = null, onExp
     const [showingNavigationDropdown, setShowingNavigationDropdown] = useState(false);
     const [databaseError, setDatabaseError] = useState('');
     const { flash, overviewFlow, errors, features, auth } = usePage().props;
+    const [buttonPermissions, setButtonPermissions] = useState(auth?.buttonPermissions);
+    useEffect(() => setButtonPermissions(auth?.buttonPermissions), [auth?.buttonPermissions]);
     const isAdmin = auth?.canManageExportTab === true;
     const initialExportEnabled = features?.exportToSapTabEnabled !== false;
     const [exportEnabled, setExportEnabled] = useState(initialExportEnabled);
@@ -59,7 +62,10 @@ export default function Authenticated({ user, header, pageIdentity = null, onExp
         return watchExportTabAccess({
             url: route('export-to-sap.access'),
             onUnauthorized: () => { if (!leaving) { leaving = true; router.visit(route('login')); } },
-            onAccess: ({ enabled, canAccess }) => {
+            onAccess: ({ enabled, canAccess, buttonPermissions: latestPermissions }) => {
+                if (latestPermissions && typeof latestPermissions === 'object' && !Array.isArray(latestPermissions)) {
+                    setButtonPermissions(latestPermissions);
+                }
                 setExportEnabled(enabled);
                 onExportTabAccessChange?.(enabled);
                 if (!canAccess && route().current('rm.report') && !leaving) {
@@ -80,6 +86,7 @@ export default function Authenticated({ user, header, pageIdentity = null, onExp
     }, [flash?.error]);
 
     return (
+        <ButtonPermissionContext.Provider value={buttonPermissions}>
         <div className="min-h-screen bg-gray-100 text-green-900 font-extrabold">
             <nav className="bg-white border-b border-gray-100">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -447,5 +454,6 @@ export default function Authenticated({ user, header, pageIdentity = null, onExp
                 </div>
             </Modal>
         </div>
+        </ButtonPermissionContext.Provider>
     );
 }

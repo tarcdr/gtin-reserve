@@ -83,6 +83,7 @@ class GtinConfirmErrorTest extends TestCase
             ->with('BEGIN proj1_button_confirm(:p_gtin, :p_user_login, :p_error); END;')->willReturn($statement);
         DB::shouldReceive('getPdo')->once()->andReturn($pdo);
         DB::shouldReceive('connection')->andReturn($connection);
+        DB::shouldReceive('table')->andReturnUsing(fn ($table) => $connection->table($table));
         $this->withSession(['gtinReportError' => 'Old result']);
         $response = $this->patch(route('report.confirm'), ['gtin' => '8858690010005', 'search' => '10BS']);
         $response->assertRedirect(route('report', ['search' => '10BS']));

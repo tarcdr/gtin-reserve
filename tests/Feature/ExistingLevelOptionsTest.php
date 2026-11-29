@@ -19,6 +19,7 @@ class ExistingLevelOptionsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        (require database_path('migrations/2026_11_29_000001_create_role_button_permissions.php'))->up();
         config(['database.connections.oracle' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '']]);
         DB::purge('oracle');
         foreach ([

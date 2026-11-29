@@ -15,7 +15,7 @@ return new class extends Migration
                     $table->string('button_code', 5)->primary();
                     $table->string('button_name', 100);
                     foreach (config('button_permissions.roles') as $role) {
-                        $table->char($role, 1)->default('Y');
+                        $table->char('can_'.$role, 1)->default('Y');
                     }
                 });
             }
@@ -26,7 +26,7 @@ return new class extends Migration
                     DB::table($name)->insert([
                         'button_code' => $code,
                         'button_name' => $button,
-                        ...array_fill_keys(config('button_permissions.roles'), 'Y'),
+                        ...array_fill_keys(array_map(fn ($role) => 'can_'.$role, config('button_permissions.roles')), 'Y'),
                     ]);
                 }
             }

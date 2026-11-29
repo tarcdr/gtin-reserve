@@ -16,6 +16,7 @@ class SemiFgLv1BomFlowTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        (require database_path('migrations/2026_11_29_000001_create_role_button_permissions.php'))->up();
         config(['database.connections.oracle' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '']]);
         DB::purge('oracle');
         foreach ([
@@ -81,7 +82,7 @@ class SemiFgLv1BomFlowTest extends TestCase
         $this->createComponent();
         (require database_path('migrations/2026_11_29_000001_create_role_button_permissions.php'))->up();
         foreach (['B027' => $parent, 'B038' => $detail] as $code => $allowed) {
-            DB::table('proj1_2_role_privs_button_npd')->where('button_code', $code)->update(['oth' => $allowed ? 'Y' : 'N']);
+            DB::table('proj1_2_role_privis_button_npd')->where('button_code', $code)->update(['can_oth' => $allowed ? 'Y' : 'N']);
         }
         parse_str(parse_url($this->detailUrl(), PHP_URL_QUERY), $parameters);
         unset($parameters['actionMode']);

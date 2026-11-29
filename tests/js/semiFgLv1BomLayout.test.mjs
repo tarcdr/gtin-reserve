@@ -11,7 +11,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const require = createRequire(import.meta.url);
 const result = await build({
     stdin: {
-        contents: "export { default as GtinReport } from './resources/js/Pages/Report.jsx'; export { default as FgPage } from './resources/js/Pages/PackMaterial/FgBom.jsx'; export { default as ProductPage } from './resources/js/Pages/Product/Detail.jsx'; export { default as Page } from './resources/js/Pages/PackMaterial/SemiFgLv1Bom.jsx'; export { default as Form } from './resources/js/Components/BomMaterialForm.jsx'; export { default as RawPage } from './resources/js/Pages/ExistingComponents/RawNew.jsx'; export { default as ExistingPage } from './resources/js/Pages/ExistingComponents/Select.jsx'; export { default as LevelForm } from './resources/js/Components/MaterialLevelForm.jsx'; export { ExportTabHistoryContent, formatAuditTime } from './resources/js/Components/ExportTabHistory.jsx'; export { default as UserManagement } from './resources/js/Pages/Admin/UserManagement.jsx'; export { default as NavLayout } from './resources/js/Layouts/AuthenticatedLayout.jsx';",
+        contents: "export { ButtonPermissionContext } from './resources/js/Utils/ButtonPermissionContext.js'; export { default as PermissionButton } from './resources/js/Components/PrimaryButton.jsx'; export { default as GtinReport } from './resources/js/Pages/Report.jsx'; export { default as FgPage } from './resources/js/Pages/PackMaterial/FgBom.jsx'; export { default as ProductPage } from './resources/js/Pages/Product/Detail.jsx'; export { default as Page } from './resources/js/Pages/PackMaterial/SemiFgLv1Bom.jsx'; export { default as Form } from './resources/js/Components/BomMaterialForm.jsx'; export { default as RawPage } from './resources/js/Pages/ExistingComponents/RawNew.jsx'; export { default as ExistingPage } from './resources/js/Pages/ExistingComponents/Select.jsx'; export { default as LevelForm } from './resources/js/Components/MaterialLevelForm.jsx'; export { ExportTabHistoryContent, formatAuditTime } from './resources/js/Components/ExportTabHistory.jsx'; export { default as UserManagement } from './resources/js/Pages/Admin/UserManagement.jsx'; export { default as NavLayout } from './resources/js/Layouts/AuthenticatedLayout.jsx';",
         resolveDir: root,
     },
     bundle: true, write: false, platform: 'node', format: 'cjs', packages: 'external', jsx: 'automatic',
@@ -33,7 +33,7 @@ const result = await build({
                     export const Head = () => null;
                     export const Link = ({ href, children, ...props }) => React.createElement('a', { href, ...props }, children);
                     export const router = { get() {}, delete() {} };
-                    export const usePage = () => ({ props: { auth: { user: { user_login: 'tester' }, buttonPermissions: globalThis.testButtonPermissions, canManageExportTab: globalThis.testCanManageExportTab === true }, errors: {}, features: { exportToSapTabEnabled: globalThis.testExportTabEnabled !== false } } });
+                    export const usePage = () => ({ props: { auth: { user: { user_login: 'tester' }, buttonPermissions: globalThis.testButtonPermissions ?? Object.fromEntries([...Array.from({length: 39}, (_, i) => 'B' + String(i + 1).padStart(3, '0')), ...Array.from({length: 22}, (_, i) => 'BS' + String(i + 1).padStart(3, '0'))].map(code => [code, true])), canManageExportTab: globalThis.testCanManageExportTab === true }, errors: {}, features: { exportToSapTabEnabled: globalThis.testExportTabEnabled !== false } } });
                     export const useForm = initial => {
                         const [data] = React.useState(initial);
                         const transform = React.useRef(data => data);
@@ -46,7 +46,7 @@ const result = await build({
 });
 const module = { exports: {} };
 new Function('require', 'module', 'exports', result.outputFiles[0].text)(require, module, module.exports);
-const { GtinReport, FgPage, ProductPage, Page, Form, RawPage, ExistingPage, LevelForm, NavLayout, UserManagement, ExportTabHistoryContent, formatAuditTime } = module.exports;
+const { ButtonPermissionContext, PermissionButton, GtinReport, FgPage, ProductPage, Page, Form, RawPage, ExistingPage, LevelForm, NavLayout, UserManagement, ExportTabHistoryContent, formatAuditTime } = module.exports;
 const input = {
     fgMaterialId: 'FG1', fgBomId: 'BFG1', semiFgLv2BomId: 'BL2', semiFgLvBomId: 'BL1', levelMaterialId: 'L1',
     componentId: '400200004', mattype: '4', subMattype: '0', productCat: '40', productSubCat: '4002',
@@ -413,4 +413,33 @@ test('GTIN report reads p_error directly in position 1 and opts out of global er
     assert.match(html, /role="alert"[^>]*>TEST<\/div>/);
     assert.ok(html.indexOf('role="alert"') < html.indexOf('Download'));
     assert.ok(html.indexOf('Download') < html.indexOf('<table'));
+});
+
+
+test('live permission context overrides initial page permissions', () => {
+    for (const allowed of [false, true]) {
+        const html = renderToStaticMarkup(React.createElement(ButtonPermissionContext.Provider, { value: { BS001: allowed } },
+            React.createElement(PermissionButton, { permission: 'BS001' }, 'Generate')));
+        assert.equal(/disabled/.test(html), !allowed);
+    }
+});
+
+test('Account Management offers supplied database roles and chooses an available default', () => {
+    const html = renderToStaticMarkup(React.createElement(UserManagement, { auth: { user: {} }, roles: ['gtin', 'qa'] }));
+    assert.match(html, /<option value="qa">QA<\/option>/);
+    assert.match(html, /<option value="gtin" selected="">GTIN<\/option>/);
+    assert.doesNotMatch(html, /<option value="rd"/);
+});
+
+
+test('Account Management displays all seven database role rows including OTH', () => {
+    const roles = ['admin', 'rd', 'pur', 'sc', 'npd', 'gtin', 'oth'];
+    const html = renderToStaticMarkup(React.createElement(UserManagement, { auth: { user: {} }, roles }));
+    let previous = -1;
+    for (const role of roles) {
+        const position = html.indexOf('value="' + role + '"');
+        assert.ok(position > previous);
+        previous = position;
+    }
+    assert.match(html, /<option value="oth">OTH<\/option>/);
 });

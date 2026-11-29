@@ -141,9 +141,9 @@ class ExportToSapTabTest extends TestCase
             app(AppSettingsService::class)->setExportTabEnabled($enabled, 'admin');
             foreach (['ADMIN', 'admin', ' Admin ', 'RD', 'PUR', 'GTIN', '', null] as $role) {
                 $this->user($role);
-                $response = $this->getJson(route('export-to-sap.access'))->assertOk()->assertExactJson([
+                $response = $this->getJson(route('export-to-sap.access'))->assertOk()->assertJson([
                     'enabled' => $enabled, 'canAccess' => $enabled || auth()->user()->isAdmin(),
-                ]);
+                ])->assertJsonCount(61, 'buttonPermissions')->assertJsonPath('buttonPermissions.B001', false);
                 $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
             }
         }

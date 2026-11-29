@@ -18,10 +18,10 @@ return new class extends Migration
 
     private function rename(string $name): void
     {
-        if (Schema::hasTable('proj1_2_role_privs_button_npd')) {
-            DB::table('proj1_2_role_privs_button_npd')
-                ->where('button_code', 'B038')
-                ->update(['button_name' => $name]);
+        foreach (['proj1_2_role_privis_button_npd'] as $table) {
+            if (Schema::hasTable($table)) {
+                DB::table($table)->where('button_code', 'B038')->update(['button_name' => $name]);
+            }
         }
     }
 };

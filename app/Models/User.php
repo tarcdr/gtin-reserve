@@ -12,8 +12,6 @@ class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable;
 
-    public const ROLES = ['admin', 'rd', 'pur', 'sc', 'npd', 'gtin'];
-
     public function isAdmin(): bool
     {
         return strtolower(trim((string) $this->role)) === 'admin';
