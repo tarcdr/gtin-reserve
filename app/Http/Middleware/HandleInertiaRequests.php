@@ -36,6 +36,7 @@ class HandleInertiaRequests extends Middleware
             'overviewFlow' => fn () => $request->attributes->get('overviewFlow'),
             'auth' => [
                 'user' => $request->user(),
+                'buttonPermissions' => fn () => app(\App\Services\ButtonPermissionService::class)->forUser($request->user()),
                 'canManageExportTab' => $request->user()?->isAdmin() ?? false,
             ],
             'flash' => [

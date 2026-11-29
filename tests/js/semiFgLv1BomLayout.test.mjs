@@ -11,7 +11,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const require = createRequire(import.meta.url);
 const result = await build({
     stdin: {
-        contents: "export { default as ProductPage } from './resources/js/Pages/Product/Detail.jsx'; export { default as Page } from './resources/js/Pages/PackMaterial/SemiFgLv1Bom.jsx'; export { default as Form } from './resources/js/Components/BomMaterialForm.jsx'; export { default as RawPage } from './resources/js/Pages/ExistingComponents/RawNew.jsx'; export { default as ExistingPage } from './resources/js/Pages/ExistingComponents/Select.jsx'; export { default as LevelForm } from './resources/js/Components/MaterialLevelForm.jsx'; export { ExportTabHistoryContent, formatAuditTime } from './resources/js/Components/ExportTabHistory.jsx'; export { default as UserManagement } from './resources/js/Pages/Admin/UserManagement.jsx'; export { default as NavLayout } from './resources/js/Layouts/AuthenticatedLayout.jsx';",
+        contents: "export { default as GtinReport } from './resources/js/Pages/Report.jsx'; export { default as FgPage } from './resources/js/Pages/PackMaterial/FgBom.jsx'; export { default as ProductPage } from './resources/js/Pages/Product/Detail.jsx'; export { default as Page } from './resources/js/Pages/PackMaterial/SemiFgLv1Bom.jsx'; export { default as Form } from './resources/js/Components/BomMaterialForm.jsx'; export { default as RawPage } from './resources/js/Pages/ExistingComponents/RawNew.jsx'; export { default as ExistingPage } from './resources/js/Pages/ExistingComponents/Select.jsx'; export { default as LevelForm } from './resources/js/Components/MaterialLevelForm.jsx'; export { ExportTabHistoryContent, formatAuditTime } from './resources/js/Components/ExportTabHistory.jsx'; export { default as UserManagement } from './resources/js/Pages/Admin/UserManagement.jsx'; export { default as NavLayout } from './resources/js/Layouts/AuthenticatedLayout.jsx';",
         resolveDir: root,
     },
     bundle: true, write: false, platform: 'node', format: 'cjs', packages: 'external', jsx: 'automatic',
@@ -33,7 +33,7 @@ const result = await build({
                     export const Head = () => null;
                     export const Link = ({ href, children, ...props }) => React.createElement('a', { href, ...props }, children);
                     export const router = { get() {}, delete() {} };
-                    export const usePage = () => ({ props: { auth: { user: { user_login: 'tester' }, canManageExportTab: globalThis.testCanManageExportTab === true }, errors: {}, features: { exportToSapTabEnabled: globalThis.testExportTabEnabled !== false } } });
+                    export const usePage = () => ({ props: { auth: { user: { user_login: 'tester' }, buttonPermissions: globalThis.testButtonPermissions, canManageExportTab: globalThis.testCanManageExportTab === true }, errors: {}, features: { exportToSapTabEnabled: globalThis.testExportTabEnabled !== false } } });
                     export const useForm = initial => {
                         const [data] = React.useState(initial);
                         const transform = React.useRef(data => data);
@@ -46,7 +46,7 @@ const result = await build({
 });
 const module = { exports: {} };
 new Function('require', 'module', 'exports', result.outputFiles[0].text)(require, module, module.exports);
-const { ProductPage, Page, Form, RawPage, ExistingPage, LevelForm, NavLayout, UserManagement, ExportTabHistoryContent, formatAuditTime } = module.exports;
+const { GtinReport, FgPage, ProductPage, Page, Form, RawPage, ExistingPage, LevelForm, NavLayout, UserManagement, ExportTabHistoryContent, formatAuditTime } = module.exports;
 const input = {
     fgMaterialId: 'FG1', fgBomId: 'BFG1', semiFgLv2BomId: 'BL2', semiFgLvBomId: 'BL1', levelMaterialId: 'L1',
     componentId: '400200004', mattype: '4', subMattype: '0', productCat: '40', productSubCat: '4002',
@@ -328,4 +328,78 @@ test('FG Complete disables New LV2 Delete even if the level response still says 
             assert.doesNotMatch(view, / disabled=""/);
         }
     } finally { delete globalThis.route; }
+});
+
+
+test('role permissions disable BOM actions while preserving other disabled conditions', () => {
+    try {
+        globalThis.testButtonPermissions = { B027: true, B038: false, B039: true };
+        let html = renderToStaticMarkup(React.createElement(Page, { auth: { user: { user_login: 'tester' } }, InputData: { ...input, actionMode: 'view', canEdit: true, canDelete: true } }));
+        assert.match(html, /data-permission="B038"[^>]*disabled/);
+        assert.doesNotMatch(html, /data-permission="B039"[^>]*disabled/);
+        globalThis.testButtonPermissions.B038 = true;
+        globalThis.testButtonPermissions.B027 = false;
+        html = renderToStaticMarkup(React.createElement(Page, { auth: { user: { user_login: 'tester' } }, InputData: { ...input, actionMode: 'view', canEdit: false, canDelete: true } }));
+        assert.doesNotMatch(html, /data-permission="B038"[^>]*disabled/);
+        assert.match(html, /data-permission="B039"[^>]*disabled/);
+    } finally {
+        delete globalThis.testButtonPermissions;
+    }
+});
+
+
+test('FG component delete form disables Delete when B015 is denied', () => {
+    try {
+        globalThis.testButtonPermissions = { B015: false };
+        let html = renderToStaticMarkup(React.createElement(FgPage, { auth: { user: { user_login: 'tester' } }, InputData: { ...input, actionMode: 'delete' } }));
+        assert.match(html, /data-permission="B015"[^>]*disabled/);
+        globalThis.testButtonPermissions.B015 = true;
+        html = renderToStaticMarkup(React.createElement(FgPage, { auth: { user: { user_login: 'tester' } }, InputData: { ...input, actionMode: 'delete' } }));
+        assert.doesNotMatch(html, /data-permission="B015"[^>]*disabled/);
+    } finally {
+        delete globalThis.testButtonPermissions;
+    }
+});
+
+
+test('parent B027 and detail B038 delete buttons and confirmations are independent', () => {
+    try {
+        for (const parent of [false, true]) {
+            for (const detail of [false, true]) {
+                globalThis.testButtonPermissions = { B027: parent, B038: detail };
+                const parentHtml = renderToStaticMarkup(React.createElement(LevelForm, {
+                    auth: { user: { user_login: 'tester' } }, title: 'Semi FG', levelKey: 'semiFgLv1',
+                    components: [{ sourceType: 'component', code: '400200004', status: 'INS' }],
+                    InputData: { mode: 'view', fgMaterialId: 'FG', fgBomId: 'BFG', materialId: 'L1', levelBomId: 'BL1', parentLevelBomId: 'BL2', statusRow: 'INS' },
+                }));
+                const parentTag = parentHtml.match(/<button[^>]*data-permission="B027"[^>]*>/)?.[0];
+                assert.ok(parentTag);
+                assert.equal(parentTag.includes('disabled'), !parent);
+                for (const fromDetail of [false, true]) {
+                    const html = renderToStaticMarkup(React.createElement(Page, {
+                        auth: { user: { user_login: 'tester' } },
+                        InputData: { ...input, actionMode: 'delete', deleteFromDetail: fromDetail, canDelete: true },
+                    }));
+                    const code = fromDetail ? 'B038' : 'B027';
+                    const tag = html.match(new RegExp('<button[^>]*data-permission="' + code + '"[^>]*>'))?.[0];
+                    assert.ok(tag);
+                    assert.equal(tag.includes('disabled'), !(fromDetail ? detail : parent));
+                }
+            }
+        }
+    } finally {
+        delete globalThis.testButtonPermissions;
+    }
+});
+
+
+test('GTIN procedure errors render above the report as escaped alert text', () => {
+    const props = { auth: { user: { user_login: 'tester' } }, search: '10BS' };
+    const html = renderToStaticMarkup(React.createElement(GtinReport, { ...props, flash: { error: 'TEST <script>bad()</script>' } }));
+    assert.match(html, /role="alert"/);
+    assert.match(html, /TEST &lt;script&gt;bad\(\)&lt;\/script&gt;/);
+    assert.ok(html.indexOf('role="alert"') < html.indexOf('<table'));
+    assert.match(field(html, 'search'), /value="10BS"/);
+    const clean = renderToStaticMarkup(React.createElement(GtinReport, { ...props, flash: {} }));
+    assert.doesNotMatch(clean, /role="alert"/);
 });

@@ -624,7 +624,7 @@ export default function ProductDetail({ auth, InputData, isDisabled = true, isEd
                       <div key={section.key} className={section.key === 'new' ? 'border-t border-gray-100 pt-5' : ''}>
                         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                           <h4 className="text-sm font-semibold text-gray-700">{section.title}</h4>
-                          {section.key === 'existing' ? <SecondaryButton className="text-green-900" type="button" onClick={section.onAdd} disabled={!section.onAdd || isCompleted}>{section.addLabel}</SecondaryButton> : <SuccessButton type="button" onClick={section.onAdd} disabled={!section.onAdd || isCompleted}>{section.addLabel}</SuccessButton>}
+                          {section.key === 'existing' ? <SecondaryButton permission="B002" className="text-green-900" type="button" onClick={section.onAdd} disabled={!section.onAdd || isCompleted}>{section.addLabel}</SecondaryButton> : <SuccessButton permission="B003" type="button" onClick={section.onAdd} disabled={!section.onAdd || isCompleted}>{section.addLabel}</SuccessButton>}
                         </div>
                         <div className="overflow-x-auto bg-white shadow-sm sm:rounded-lg">
                           <table className="w-full text-sm text-left rtl:text-right text-gray-800">
@@ -649,11 +649,11 @@ export default function ProductDetail({ auth, InputData, isDisabled = true, isEd
                                   <td className="px-6 py-4">
                                     <div className="flex flex-nowrap items-center justify-end gap-2 whitespace-nowrap">
                                       {!isCompleted && item.sourceType !== 'matid' ? (
-                                        <PrimaryButton type="button" onClick={() => goToPackMaterialAction('edit', item)}>EDIT</PrimaryButton>
+                                        <PrimaryButton permission="B014" type="button" onClick={() => goToPackMaterialAction('edit', item)}>EDIT</PrimaryButton>
                                       ) : (
-                                        <SecondaryButton type="button" onClick={() => goToPackMaterialAction('view', item)}>VIEW</SecondaryButton>
+                                        <SecondaryButton permission={item.sourceType === "matid" ? "B012" : "B014"} type="button" onClick={() => goToPackMaterialAction('view', item)}>VIEW</SecondaryButton>
                                       )}
-                                      <DangerButton type="button" onClick={() => goToPackMaterialAction('delete', item)} disabled={isCompleted || (item.sourceType === 'matid' && (item.status !== 'INS' || item.userCreate !== auth.user.user_login))}>DELETE</DangerButton>
+                                      <DangerButton permission={item.sourceType === "matid" ? "B013" : "B015"} type="button" onClick={() => goToPackMaterialAction('delete', item)} disabled={isCompleted || (item.sourceType === 'matid' && (item.status !== 'INS' || item.userCreate !== auth.user.user_login))}>DELETE</DangerButton>
                                     </div>
                                   </td>
                                 </tr>
@@ -669,9 +669,9 @@ export default function ProductDetail({ auth, InputData, isDisabled = true, isEd
                     <BomZone title="Semi FG Level 2" number="2" subtitle="Always available">
                     <div>
                       <div className="flex flex-wrap items-center justify-between gap-3"><h4 className="text-sm font-semibold text-gray-700">From existing</h4>
-                      <SecondaryButton className="text-green-900" type="button" disabled={isCompleted || isLv2Locked || !InputData?.existingLevelAvailability?.level2?.ready} onClick={() => openExistingLevel('level2')}>CREATE SEMI FG LEVEL 2 BY EXISTING</SecondaryButton></div>
+                      <SecondaryButton className="text-green-900" type="button" disabled={isCompleted || isLv2Locked || !InputData?.existingLevelAvailability?.level2?.ready} permission="B004" onClick={() => openExistingLevel('level2')}>CREATE SEMI FG LEVEL 2 BY EXISTING</SecondaryButton></div>
                       {!InputData?.existingLevelAvailability?.level2?.ready && <p className="mt-3 text-sm text-gray-500">ยังไม่พร้อมใช้งาน กรุณาติดต่อผู้ดูแลระบบ</p>}
-                      <div className="mt-3 space-y-2">{existingLv2.map((item) => <div key={item.bomId} className="flex flex-wrap items-center justify-between gap-3 border-t pt-3"><div className="min-w-0"><p className="break-all text-sm font-semibold text-green-900">{item.id}</p><p className="mt-1 break-all text-xs font-normal text-gray-500">{item.bomId} · {item.bomDesc}</p></div><SecondaryButton type="button" onClick={() => openExistingLevel('level2', item)}>VIEW / DELETE</SecondaryButton></div>)}</div>
+                      <div className="mt-3 space-y-2">{existingLv2.map((item) => <div key={item.bomId} className="flex flex-wrap items-center justify-between gap-3 border-t pt-3"><div className="min-w-0"><p className="break-all text-sm font-semibold text-green-900">{item.id}</p><p className="mt-1 break-all text-xs font-normal text-gray-500">{item.bomId} · {item.bomDesc}</p></div><SecondaryButton type="button" permission="B016" onClick={() => openExistingLevel('level2', item)}>VIEW / DELETE</SecondaryButton></div>)}</div>
                     </div>
                     <div className="space-y-4 border-t border-gray-100 pt-5">
                       <div className="flex items-center justify-between gap-3"><h4 className="text-sm font-semibold text-gray-700">New</h4>{semiFgLv2?.statusRow && <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-800">STATUS: {semiFgLv2.statusRow}</span>}</div>
@@ -702,14 +702,14 @@ export default function ProductDetail({ auth, InputData, isDisabled = true, isEd
                           <div className="flex flex-wrap items-center gap-3">
                             <DangerButton
                               type="button"
-                              onClick={() => openDeleteModal({ type: 'semiFgLv2', item: semiFgLv2, label: 'Semi FG Level 2' })}
+                              permission="B017" onClick={() => openDeleteModal({ type: 'semiFgLv2', item: semiFgLv2, label: 'Semi FG Level 2' })}
                               disabled={isLv2Locked || hasSemiFgLv1 || existingLv1.some((item) => item.semiFgLv2BomId === semiFgLv2.bomId)}
                             >
                               DELETE SEMI FG LV2
                             </DangerButton>
                             <SecondaryButton
                               type="button"
-                              onClick={() => goToSemiFgLv2({
+                              permission="B018" onClick={() => goToSemiFgLv2({
                                 mode: 'view',
                                 levelMaterialId: semiFgLv2.id,
                               })}
@@ -720,7 +720,7 @@ export default function ProductDetail({ auth, InputData, isDisabled = true, isEd
                           </div>
                         </div>
                       ) : (
-                        <SuccessButton type="button" onClick={() => goToSemiFgLv2()} disabled={!isDisabled || isCompleted}>
+                        <SuccessButton type="button" permission="B005" onClick={() => goToSemiFgLv2()} disabled={!isDisabled || isCompleted}>
                           CREATE SEMI FG LEVEL 2 NEW
                         </SuccessButton>
                       )}
@@ -732,9 +732,9 @@ export default function ProductDetail({ auth, InputData, isDisabled = true, isEd
                     <BomZone title="Semi FG Level 1" number="1" subtitle={hasAnyLv2 ? 'Ready to create' : 'Create Semi FG Level 2 New first'}>
                     <div>
                       <div className="flex flex-wrap items-center justify-between gap-3"><h4 className="text-sm font-semibold text-gray-700">From existing</h4>
-                      <SecondaryButton className="text-green-900" type="button" disabled={isCompleted || isLv1Locked || !hasAnyLv2 || !InputData?.existingLevelAvailability?.level1?.ready} onClick={() => openExistingLevel('level1')}>CREATE SEMI FG LEVEL 1 BY EXISTING</SecondaryButton></div>
+                      <SecondaryButton className="text-green-900" type="button" disabled={isCompleted || isLv1Locked || !hasAnyLv2 || !InputData?.existingLevelAvailability?.level1?.ready} permission="B006" onClick={() => openExistingLevel('level1')}>CREATE SEMI FG LEVEL 1 BY EXISTING</SecondaryButton></div>
                       {!hasAnyLv2 && <p className="mt-3 text-sm text-gray-500">Create Semi FG Level 2 New first.</p>}
-                      <div className="mt-3 space-y-2">{existingLv1.map((item) => <div key={`${item.semiFgLv2BomId}-${item.bomId}`} className="flex flex-wrap items-center justify-between gap-3 border-t pt-3"><div className="min-w-0"><p className="break-all text-sm font-semibold text-green-900">{item.id}</p><p className="mt-1 break-all text-xs font-normal text-gray-500">{item.bomId} · {item.bomDesc}</p></div><SecondaryButton type="button" onClick={() => openExistingLevel('level1', item)}>VIEW / DELETE</SecondaryButton></div>)}</div>
+                      <div className="mt-3 space-y-2">{existingLv1.map((item) => <div key={`${item.semiFgLv2BomId}-${item.bomId}`} className="flex flex-wrap items-center justify-between gap-3 border-t pt-3"><div className="min-w-0"><p className="break-all text-sm font-semibold text-green-900">{item.id}</p><p className="mt-1 break-all text-xs font-normal text-gray-500">{item.bomId} · {item.bomDesc}</p></div><SecondaryButton type="button" permission="B019" onClick={() => openExistingLevel('level1', item)}>VIEW / DELETE</SecondaryButton></div>)}</div>
                     </div>
                     <div className="space-y-4 border-t border-gray-100 pt-5">
                       <div className="flex items-center justify-between gap-3"><h4 className="text-sm font-semibold text-gray-700">New</h4>{semiFgLv1?.statusRow && <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-800">STATUS: {semiFgLv1.statusRow}</span>}</div>
@@ -765,14 +765,14 @@ export default function ProductDetail({ auth, InputData, isDisabled = true, isEd
                           <div className="flex flex-wrap items-center gap-3">
                             <DangerButton
                               type="button"
-                              onClick={() => openDeleteModal({ type: 'semiFgLv1', item: semiFgLv1, label: 'Semi FG Level 1' })}
+                              permission="B021" onClick={() => openDeleteModal({ type: 'semiFgLv1', item: semiFgLv1, label: 'Semi FG Level 1' })}
                               disabled={isLv1Locked}
                             >
                               DELETE SEMI FG LV1
                             </DangerButton>
                             <SecondaryButton
                               type="button"
-                              onClick={() => goToSemiFgLv1({
+                              permission="B020" onClick={() => goToSemiFgLv1({
                                 mode: 'view',
                                 levelMaterialId: semiFgLv1.id,
                               })}
@@ -783,7 +783,7 @@ export default function ProductDetail({ auth, InputData, isDisabled = true, isEd
                           </div>
                         </div>
                       ) : (
-                        <SuccessButton type="button" onClick={() => goToSemiFgLv1()} disabled={!isDisabled || !hasAnyLv2 || isCompleted || isLv2Locked}>
+                        <SuccessButton type="button" permission="B007" onClick={() => goToSemiFgLv1()} disabled={!isDisabled || !hasAnyLv2 || isCompleted || isLv2Locked}>
                           CREATE SEMI FG LEVEL 1 NEW
                         </SuccessButton>
                       )}
@@ -796,17 +796,17 @@ export default function ProductDetail({ auth, InputData, isDisabled = true, isEd
                 </>
               )}
               <div className="flex items-center justify-center gap-4">
-                <SecondaryButton type="button" onClick={goBackToFg}>
+                <SecondaryButton type="button" permission="B008" onClick={goBackToFg}>
                   {isEditMode ? 'BACK TO FG' : 'BACK'}
                 </SecondaryButton>
                 {isDisabled ? (
                   <>
-                    <PrimaryButton type="button" onClick={goToEdit} disabled={data.fgStatus === 'COM'}>Edit FG</PrimaryButton>
-                    <DangerButton type="button" onClick={() => openDeleteModal({ type: 'fg', item: data, label: 'FG Material' })} disabled={data.fgStatus === 'COM'}>DELETE FG</DangerButton>
-                    <SuccessButton type="button" onClick={() => { setCompleteError(''); setConfirmingComplete(true); }} disabled={isFgCompleteDisabled || isCompleting}>Complete</SuccessButton>
+                    <PrimaryButton type="button" permission="B009" onClick={goToEdit} disabled={data.fgStatus === 'COM'}>Edit FG</PrimaryButton>
+                    <DangerButton type="button" permission="B010" onClick={() => openDeleteModal({ type: 'fg', item: data, label: 'FG Material' })} disabled={data.fgStatus === 'COM'}>DELETE FG</DangerButton>
+                    <SuccessButton permission="B011" type="button" onClick={() => { setCompleteError(''); setConfirmingComplete(true); }} disabled={isFgCompleteDisabled || isCompleting}>Complete</SuccessButton>
                   </>
                 ) : (
-                  <SuccessButton disabled={processing}>Save FG</SuccessButton>
+                  <SuccessButton permission="B001" disabled={processing}>Save FG</SuccessButton>
                 )}
               </div>
               <InputError className="text-center" message={deleteError || errors.delete} />
@@ -839,7 +839,7 @@ export default function ProductDetail({ auth, InputData, isDisabled = true, isEd
           <InputError className="mt-2" message={completeError} />
           <div className="flex justify-end gap-3">
             <SecondaryButton type="button" onClick={() => setConfirmingComplete(false)} disabled={isCompleting}>Cancel</SecondaryButton>
-            <SuccessButton type="button" onClick={handleComplete} disabled={isCompleting}>Confirm</SuccessButton>
+            <SuccessButton permission="B011" type="button" onClick={handleComplete} disabled={isCompleting}>Confirm</SuccessButton>
           </div>
         </div>
       </Modal>

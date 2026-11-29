@@ -15,8 +15,8 @@ function RawNewForm({ auth, InputData, subMattypes, uoms, backUrl }) {
     semiFgLv1BomId: form.data.semiFgLv1BomId, masterMaterialId: form.data.masterMaterialId,
     childId: form.data.componentId, actionMode,
   });
-  return <BomMaterialForm auth={auth} headerTitle={`Raw Material Component - ${form.isViewMode ? 'Detail' : InputData.actionMode}`} data={form.data}
-    detailActions={<PrimaryButton type="button" disabled={!InputData.canEdit} onClick={() => openMode('edit')}>EDIT</PrimaryButton>}
+  return <BomMaterialForm savePermission="B034" deletePermission="B036" auth={auth} headerTitle={`Raw Material Component - ${form.isViewMode ? 'Detail' : InputData.actionMode}`} data={form.data}
+    detailActions={<PrimaryButton permission="B035" type="button" disabled={!InputData.canEdit} onClick={() => openMode('edit')}>EDIT</PrimaryButton>}
     errors={form.errors} processing={form.processing || !InputData.canEdit} isGeneratingComponentId={form.isGeneratingComponentId}
     subMattypes={subMattypes} uoms={uoms} selectedProductCategory={form.selectedProductCategory} productSubCategoryOptions={form.productSubCategoryOptions} getOptionLabel={form.getOptionLabel}
     isSemiFgOwner isSubMattypeLocked={form.isSubMattypeLocked} isProductSubCatLocked={form.isProductSubCatLocked} isDeleteMode={form.isDeleteMode} isViewMode={form.isViewMode || !InputData.canEdit}

@@ -136,10 +136,10 @@ export default function BusinessSupplyEdit({
               />
 
               <div className="flex flex-wrap justify-center gap-3 mt-8">
-                <SecondaryButton type="button" onClick={handleCancel} disabled={isSaving}>
+                <SecondaryButton permission="BS005" type="button" onClick={handleCancel} disabled={isSaving}>
                   Cancel
                 </SecondaryButton>
-                <PrimaryButton type="button" onClick={handleSave} disabled={isSaving}>
+                <PrimaryButton permission="BS007" type="button" onClick={handleSave} disabled={isSaving}>
                   Save Edit
                 </PrimaryButton>
               </div>

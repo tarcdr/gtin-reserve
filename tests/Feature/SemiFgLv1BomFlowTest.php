@@ -62,6 +62,48 @@ class SemiFgLv1BomFlowTest extends TestCase
     }
     private function createComponent(): void { $this->patch(route('packmaterial.semi-fg-lv1-bom.save'), $this->input)->assertRedirect($this->detailUrl()); }
 
+    public static function independentDeleteCases(): array
+    {
+        $cases = [];
+        foreach ([false, true] as $parent) {
+            foreach ([false, true] as $detail) {
+                foreach ([false, true] as $fromDetail) {
+                    $cases[] = [$parent, $detail, $fromDetail];
+                }
+            }
+        }
+        return $cases;
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('independentDeleteCases')]
+    public function test_parent_and_detail_delete_permissions_are_independent(bool $parent, bool $detail, bool $fromDetail): void
+    {
+        $this->createComponent();
+        (require database_path('migrations/2026_11_29_000001_create_role_button_permissions.php'))->up();
+        foreach (['B027' => $parent, 'B038' => $detail] as $code => $allowed) {
+            DB::table('proj1_2_role_privs_button_npd')->where('button_code', $code)->update(['oth' => $allowed ? 'Y' : 'N']);
+        }
+        parse_str(parse_url($this->detailUrl(), PHP_URL_QUERY), $parameters);
+        unset($parameters['actionMode']);
+        $this->get($this->detailUrl('delete'))->assertStatus($parent ? 200 : 403);
+        $detailResponse = $this->get(route('packmaterial.semi-fg-lv1-bom.component.detail-delete.form', $parameters));
+        $detailResponse->assertStatus($detail ? 200 : 403);
+        if ($detail) {
+            $detailResponse->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('InputData.deleteFromDetail', true)->where('InputData.actionMode', 'delete'));
+        }
+        $route = $fromDetail ? 'packmaterial.semi-fg-lv1-bom.component.detail-delete' : 'packmaterial.semi-fg-lv1-bom.component.delete';
+        // A request parameter cannot switch the route's required permission.
+        $response = $this->delete(route($route), $parameters + ['permission' => $fromDetail ? 'B027' : 'B038', 'deleteFromDetail' => !$fromDetail]);
+        if ($fromDetail ? $detail : $parent) {
+            $response->assertRedirect();
+            $this->assertSame(0, DB::connection('oracle')->table('PROJ1_2_DML_SEMI_L1_COMP_M4')->count());
+        } else {
+            $response->assertForbidden();
+            $this->assertSame(1, DB::connection('oracle')->table('PROJ1_2_DML_SEMI_L1_COMP_M4')->count());
+        }
+    }
+
     public function test_create_form_uses_explicit_parent_when_fg_has_multiple_lv2_boms(): void
     {
         $this->insert('PROJ1_2_DML_SEMI_L2_BOM', ['FG_BOM_ID' => 'BFG1', 'SEMI_FG_LV2_BOM_ID' => 'OTHER-L2']);

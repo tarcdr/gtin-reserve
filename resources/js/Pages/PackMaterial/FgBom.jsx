@@ -40,6 +40,7 @@ export default function FgBom({ auth, InputData, subMattypes = [], uoms = [] }) 
 
   return (
     <BomMaterialForm
+      deletePermission="B015"
       auth={auth}
       headerTitle={headerTitle}
       pageIdentity={{ pageId }}

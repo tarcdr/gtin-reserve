@@ -29,7 +29,7 @@ function buildSemiFgLv1BomConfig(actionMode = 'create') {
 
 export default function SemiFgLv1Bom(props) {
   const data = props.InputData || {};
-  return <SemiFgLv1BomForm key={`${data.actionMode}:${data.fgBomId}:${data.semiFgLvBomId}:${data.componentId}`} {...props} />;
+  return <SemiFgLv1BomForm key={`${data.actionMode}:${data.fgBomId}:${data.semiFgLvBomId}:${data.componentId}:${Boolean(data.deleteFromDetail)}`} {...props} />;
 }
 
 function SemiFgLv1BomForm({ auth, InputData, subMattypes = [], uoms = [] }) {
@@ -44,7 +44,7 @@ function SemiFgLv1BomForm({ auth, InputData, subMattypes = [], uoms = [] }) {
     defaultBackRoute: 'material-levels.semi-fg-lv1.new',
   });
 
-  const openComponent = (actionMode) => router.get(route('packmaterial.semi-fg-lv1-bom.new'), {
+  const openComponent = (actionMode) => router.get(route(actionMode === 'delete' ? 'packmaterial.semi-fg-lv1-bom.component.detail-delete.form' : 'packmaterial.semi-fg-lv1-bom.new'), {
     actionMode, fgMaterialId: form.data.fgMaterialId, referentMaterialId: form.data.fgMaterialId,
     fgBomId: form.data.fgBomId, levelMaterialId: form.data.levelMaterialId,
     semiFgLvBomId: form.data.semiFgLvBomId, semiFgLv2BomId: form.data.semiFgLv2BomId,
@@ -62,7 +62,7 @@ function SemiFgLv1BomForm({ auth, InputData, subMattypes = [], uoms = [] }) {
   };
 
   const handleDelete = () => {
-    router.delete(route('packmaterial.semi-fg-lv1-bom.component.delete'), {
+    router.delete(route(InputData?.deleteFromDetail ? 'packmaterial.semi-fg-lv1-bom.component.detail-delete' : 'packmaterial.semi-fg-lv1-bom.component.delete'), {
       data: form.data,
       preserveScroll: true,
     });
@@ -70,7 +70,8 @@ function SemiFgLv1BomForm({ auth, InputData, subMattypes = [], uoms = [] }) {
 
   return (
     <BomMaterialForm
-      detailActions={<><PrimaryButton type="button" disabled={!InputData?.canEdit} onClick={() => openComponent('edit')}>EDIT</PrimaryButton><DangerButton type="button" disabled={!InputData?.canDelete} onClick={() => openComponent('delete')}>DELETE</DangerButton></>}
+      deletePermission={InputData?.deleteFromDetail ? "B038" : "B027"}
+      detailActions={<><PrimaryButton permission="B039" type="button" disabled={!InputData?.canEdit} onClick={() => openComponent('edit')}>EDIT</PrimaryButton><DangerButton permission="B038" type="button" disabled={!InputData?.canDelete} onClick={() => openComponent('delete')}>DELETE</DangerButton></>}
       beforeActions={form.isViewMode && form.data.mattype === '4' && form.data.componentId ? <RawMaterialExistingComponents data={form.data} embedded /> : null}
       detailStatus={form.isViewMode ? InputData?.statusRow || '' : null}
       auth={auth}

@@ -12,6 +12,9 @@ import DangerButton from './DangerButton';
 
 export default function BomMaterialForm({
   auth,
+  savePermission,
+  deletePermission,
+  backPermission,
   headerTitle,
   pageIdentity = null,
   data,
@@ -263,15 +266,15 @@ export default function BomMaterialForm({
 
               {beforeActions}
               <div className="flex flex-col items-stretch justify-center gap-3 md:flex-row md:items-center">
-                <SecondaryButton type="button" onClick={onBack}>
+                <SecondaryButton type="button" permission={backPermission ?? (data.ownerLevel === "semiFgLv1" ? "B037" : data.ownerLevel === "businessSupply" ? "BS013" : undefined)} onClick={onBack}>
                   {backLabel}
                 </SecondaryButton>
                 {isViewMode && detailActions}
                 {!['delete', 'view'].includes(data?.actionMode) && (
-                  <SuccessButton disabled={processing || isGeneratingComponentId}>{primaryActionLabel}</SuccessButton>
+                  <SuccessButton permission={savePermission ?? (data.ownerLevel === "businessSupply" ? "BS012" : data.ownerLevel === "semiFgLv1" ? (data.actionMode === "edit" ? "B039" : "B025") : undefined)} disabled={processing || isGeneratingComponentId}>{primaryActionLabel}</SuccessButton>
                 )}
                 {data?.actionMode === 'delete' && (
-                  <DangerButton type="button" onClick={() => setConfirmingDelete(true)} disabled={processing}>
+                  <DangerButton type="button" permission={deletePermission ?? (data.ownerLevel === "semiFgLv1" ? "B038" : data.ownerLevel === "businessSupply" ? "BS011" : undefined)} onClick={() => setConfirmingDelete(true)} disabled={processing}>
                     Delete
                   </DangerButton>
                 )}
@@ -297,7 +300,7 @@ export default function BomMaterialForm({
             <SecondaryButton type="button" onClick={closeDeleteModal} disabled={processing}>
               Cancel
             </SecondaryButton>
-            <DangerButton type="button" onClick={confirmDelete} disabled={processing}>
+            <DangerButton type="button" permission={deletePermission ?? (data.ownerLevel === "semiFgLv1" ? "B038" : data.ownerLevel === "businessSupply" ? "BS011" : undefined)} onClick={confirmDelete} disabled={processing}>
               Delete
             </DangerButton>
           </div>

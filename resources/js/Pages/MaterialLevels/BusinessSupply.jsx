@@ -547,7 +547,7 @@ export default function BusinessSupply({
               <PrimaryButton type="button" disabled>
                 Edit
               </PrimaryButton>
-              <DangerButton type="button" onClick={() => setConfirmingDelete(true)} disabled={!bomBsId && !bsId}>
+              <DangerButton type="button" permission="BS006" onClick={() => setConfirmingDelete(true)} disabled={!bomBsId && !bsId}>
                 Delete
               </DangerButton>
             </div>
@@ -675,10 +675,10 @@ export default function BusinessSupply({
               </div>
 
               <div className="flex flex-wrap justify-end gap-3">
-                <SecondaryButton type="button" onClick={resetStepOne} disabled={step === 2}>
+                <SecondaryButton type="button" permission="BS003" onClick={resetStepOne} disabled={step === 2}>
                   Reset
                 </SecondaryButton>
-                <PrimaryButton type="submit" disabled={isGenerating || step === 2}>
+                <PrimaryButton permission="BS001" type="submit" disabled={isGenerating || step === 2}>
                   {isGenerating ? 'Generating...' : 'GENERATE BUSINESS ID'}
                 </PrimaryButton>
               </div>
@@ -791,10 +791,10 @@ export default function BusinessSupply({
                 </div>
 
                 <div className="flex flex-wrap justify-end gap-3">
-                  <SecondaryButton type="button" onClick={cancelToStepOne}>
+                  <SecondaryButton type="button" permission="BS004" onClick={cancelToStepOne}>
                     Cancel
                   </SecondaryButton>
-                  <PrimaryButton type="button" onClick={handleSave} disabled={isSaving}>
+                  <PrimaryButton type="button" permission="BS002" onClick={handleSave} disabled={isSaving}>
                     {isSaving ? 'Saving...' : 'SAVE BS'}
                   </PrimaryButton>
                 </div>
@@ -818,7 +818,7 @@ export default function BusinessSupply({
             <SecondaryButton type="button" onClick={() => setConfirmingDelete(false)}>
               Cancel
             </SecondaryButton>
-            <DangerButton type="button" onClick={handleDeletePrepared}>
+            <DangerButton type="button" permission="BS006" onClick={handleDeletePrepared}>
               Delete
             </DangerButton>
           </div>

@@ -74,6 +74,7 @@ class SemiFgLv1BomController extends PackMaterialController
     $subMattype = DB::connection('oracle')->table('PROJ1_2_COMP_SEMI_L1_V')
       ->whereRaw('TRIM(CODE_SUB_CAT) = ?', [$productSubCat])->value('SUB_MATTYPE');
     $InputData = array_merge($context, [
+      'deleteFromDetail' => $request->routeIs('packmaterial.semi-fg-lv1-bom.component.detail-delete.form'),
       'ownerLevel' => 'semiFgLv1', 'actionMode' => $mode, 'canEdit' => $canChange, 'canDelete' => $canChange,
       'backRoute' => 'material-levels.semi-fg-lv1.new', 'backMaterialId' => $context['levelMaterialId'],
       'materialId' => $context['levelMaterialId'], 'referentMaterialId' => $context['fgMaterialId'],
@@ -86,6 +87,13 @@ class SemiFgLv1BomController extends PackMaterialController
       'uom' => $component['UOM'] ?? '', 'site' => $component['SITE'] ?? '', 'statusRow' => $component['STATUS_ROW'] ?? '',
     ]);
     return Inertia::render('PackMaterial/SemiFgLv1Bom', ['InputData' => $InputData, 'subMattypes' => $this->packSubMattypesList, 'uoms' => $this->uoms]);
+  }
+
+  public function deleteComponentDetailForm(Request $request): Response
+  {
+    $request->merge(['actionMode' => 'delete']);
+
+    return $this->new($request);
   }
 
   public function save(PackMaterialCreateRequest $request): RedirectResponse

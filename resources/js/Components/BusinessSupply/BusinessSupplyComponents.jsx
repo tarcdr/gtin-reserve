@@ -46,7 +46,7 @@ export default function BusinessSupplyComponents({
                   <td className="px-6 py-4">
                     <div className="flex flex-nowrap items-center justify-end gap-2 whitespace-nowrap">
                       {allowEdit && canEdit && !isCompleted && onEditComponent ? (
-                        <PrimaryButton
+                        <PrimaryButton permission="BS010"
                           type="button"
                           onClick={() => onEditComponent?.(item)}
                           disabled={!onEditComponent}
@@ -54,7 +54,7 @@ export default function BusinessSupplyComponents({
                           Edit
                         </PrimaryButton>
                       ) : (
-                        <SecondaryButton
+                        <SecondaryButton permission={item.sourceType === "matid" ? "BS015" : "BS009"}
                           type="button"
                           onClick={() => onViewComponent?.(item)}
                           disabled={!onViewComponent}
@@ -62,7 +62,7 @@ export default function BusinessSupplyComponents({
                           View
                         </SecondaryButton>
                       )}
-                      {allowDelete ? <DangerButton
+                      {allowDelete ? <DangerButton permission={item.sourceType === "matid" ? "BS016" : "BS011"}
                         type="button"
                         onClick={() => onDeleteComponent?.(item)}
                         disabled={!onDeleteComponent || isCompleted}
@@ -85,7 +85,7 @@ export default function BusinessSupplyComponents({
       <fieldset className="rounded-md border border-gray-300 p-4">
         <legend className="px-2 text-gray-700">Business Supply Components</legend>
         <div className="mb-3 flex items-center justify-end">
-          <SuccessButton type="button" onClick={onAddComponent} disabled={!onAddComponent || isCompleted}>
+          <SuccessButton permission="BS009" type="button" onClick={onAddComponent} disabled={!onAddComponent || isCompleted}>
             ADD COMPONENT
           </SuccessButton>
         </div>
@@ -100,7 +100,7 @@ export default function BusinessSupplyComponents({
       <fieldset className="rounded-md border border-gray-300 p-4">
         <legend className="px-2 text-gray-700">Business Supply Components From Material ID</legend>
         <div className="mb-3 flex items-center justify-end">
-          <SuccessButton type="button" onClick={onAddMaterialId} disabled={!onAddMaterialId || isCompleted}>
+          <SuccessButton permission="BS014" type="button" onClick={onAddMaterialId} disabled={!onAddMaterialId || isCompleted}>
             ADD MATERIAL ID
           </SuccessButton>
         </div>

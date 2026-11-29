@@ -42,7 +42,7 @@ Route::get('/', function () {
     ]);
 });
 
-Route::middleware(['auth', \App\Http\Middleware\OverviewFlow::class])->group(function () {
+Route::middleware(['auth', \App\Http\Middleware\OverviewFlow::class, \App\Http\Middleware\EnsureButtonPermission::class])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'view'])->middleware(\App\Http\Middleware\FreshReportPage::class)->name('dashboard');
 
     Route::get('/overview/products/add/{action}', [OverviewController::class, 'add'])->whereNumber('action')->name('overview.products.add');
@@ -134,6 +134,8 @@ Route::middleware(['auth', \App\Http\Middleware\OverviewFlow::class])->group(fun
     Route::delete('/packmaterial/fg-bom', [FgBomController::class, 'delete'])->name('packmaterial.fg-bom.delete');
     Route::delete('/packmaterial/semi-fg-lv1-bom', [SemiFgLv1BomController::class, 'delete'])->name('packmaterial.semi-fg-lv1-bom.delete');
     Route::delete('/packmaterial/semi-fg-lv1-bom/component', [SemiFgLv1BomController::class, 'deleteComponent'])->name('packmaterial.semi-fg-lv1-bom.component.delete');
+    Route::get('/packmaterial/semi-fg-lv1-bom/component/detail-delete', [SemiFgLv1BomController::class, 'deleteComponentDetailForm'])->name('packmaterial.semi-fg-lv1-bom.component.detail-delete.form');
+    Route::delete('/packmaterial/semi-fg-lv1-bom/component/detail-delete', [SemiFgLv1BomController::class, 'deleteComponent'])->name('packmaterial.semi-fg-lv1-bom.component.detail-delete');
     Route::delete('/packmaterial/semi-fg-lv2-bom', [SemiFgLv2BomController::class, 'delete'])->name('packmaterial.semi-fg-lv2-bom.delete');
     Route::delete('/packmaterial/semi-fg-lv2-bom/component', [SemiFgLv2BomController::class, 'deleteComponent'])->name('packmaterial.semi-fg-lv2-bom.component.delete');
     Route::get('/packmaterial/new', [BusinessSupplyBomController::class, 'new'])->name('packmaterial.new');

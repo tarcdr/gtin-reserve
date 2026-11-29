@@ -424,10 +424,10 @@ export default function BusinessSupplyNew({ auth, InputData, brands = [], fgMate
                 </div>
               </div>
               <div className="flex flex-wrap justify-end gap-3">
-                <SecondaryButton type="button" onClick={resetStepOne} disabled={isStepOneLocked}>
+                <SecondaryButton permission="BS003" type="button" onClick={resetStepOne} disabled={isStepOneLocked}>
                   Reset
                 </SecondaryButton>
-                <PrimaryButton type="submit" disabled={isGenerating || isStepOneLocked}>
+                <PrimaryButton permission="BS001" type="submit" disabled={isGenerating || isStepOneLocked}>
                   {isGenerating ? 'Generating...' : 'GENERATE BUSINESS ID'}
                 </PrimaryButton>
               </div>

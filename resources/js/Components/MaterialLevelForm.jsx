@@ -740,7 +740,7 @@ export default function MaterialLevelForm({
                       <legend className="px-2 text-gray-600">{section.legend}</legend>
                       {isViewMode && (
                         <div className="flex items-center justify-end gap-4 mb-2">
-                          {section.key === 'existing' ? <SecondaryButton type="button" className="text-green-900" onClick={section.onAdd} disabled={!section.onAdd || !createComponentRoute || isSemiFgCompleted}>{section.addLabel}</SecondaryButton> : <SuccessButton type="button" onClick={section.onAdd} disabled={!section.onAdd || !createComponentRoute || isSemiFgCompleted}>{section.addLabel}</SuccessButton>}
+                          {section.key === 'existing' ? <SecondaryButton permission={levelKey === "semiFgLv1" ? "B022" : undefined} type="button" className="text-green-900" onClick={section.onAdd} disabled={!section.onAdd || !createComponentRoute || isSemiFgCompleted}>{section.addLabel}</SecondaryButton> : <SuccessButton permission={levelKey === "semiFgLv1" ? "B025" : undefined} type="button" onClick={section.onAdd} disabled={!section.onAdd || !createComponentRoute || isSemiFgCompleted}>{section.addLabel}</SuccessButton>}
                         </div>
                       )}
                       <div className="bg-white overflow-x-auto shadow-sm sm:rounded-lg">
@@ -771,12 +771,12 @@ export default function MaterialLevelForm({
                                     {isViewMode ? (
                                       <div className="flex items-center gap-2">
                                         {!isSemiFgCompleted && item.sourceType !== 'matid' && levelKey !== 'semiFgLv1' && (
-                                          <PrimaryButton type="button" onClick={() => goComponentAction('edit', item)}>EDIT</PrimaryButton>
+                                          <PrimaryButton type="button" permission={levelKey === "semiFgLv1" ? "B039" : undefined} onClick={() => goComponentAction('edit', item)}>EDIT</PrimaryButton>
                                         )}
                                         {(isSemiFgCompleted || item.sourceType === 'matid' || levelKey === 'semiFgLv1') && (
-                                          <SecondaryButton type="button" onClick={() => goComponentAction('view', item)}>VIEW</SecondaryButton>
+                                          <SecondaryButton type="button" permission={levelKey === "semiFgLv1" ? (item.sourceType === "matid" ? "B023" : "B026") : undefined} onClick={() => goComponentAction('view', item)}>VIEW</SecondaryButton>
                                         )}
-                                        <DangerButton type="button" onClick={() => goComponentAction('delete', item)} disabled={isSemiFgCompleted}>DELETE</DangerButton>
+                                        <DangerButton type="button" permission={levelKey === "semiFgLv1" ? (item.sourceType === "matid" ? "B024" : "B027") : undefined} onClick={() => goComponentAction('delete', item)} disabled={isSemiFgCompleted}>DELETE</DangerButton>
                                       </div>
                                     ) : (
                                       <span className="text-gray-400">View Only</span>
@@ -794,20 +794,20 @@ export default function MaterialLevelForm({
               )}
 
               <div className="flex flex-col items-stretch justify-center gap-3 md:flex-row md:items-center">
-                <SecondaryButton type="button" onClick={goBack}>
+                <SecondaryButton type="button" permission={levelKey === "semiFgLv1" ? "B028" : undefined} onClick={goBack}>
                   {backLabel}
                 </SecondaryButton>
                 {isViewMode ? (
                   <>
-                    <PrimaryButton type="button" onClick={goToEdit} disabled={isSemiFgCompleted}>Edit</PrimaryButton>
+                    <PrimaryButton type="button" permission={levelKey === "semiFgLv1" ? "B029" : undefined} onClick={goToEdit} disabled={isSemiFgCompleted}>Edit</PrimaryButton>
                     {showCompleteButton ? (
-                      <SuccessButton type="button" onClick={openCompleteModal} disabled={isCompleteDisabled}>
+                      <SuccessButton type="button" permission={levelKey === "semiFgLv1" ? "B030" : undefined} onClick={openCompleteModal} disabled={isCompleteDisabled}>
                         {completeLabel}
                       </SuccessButton>
                     ) : null}
                   </>
                 ) : (
-                  <SuccessButton disabled={processing || isGeneratingLevelData}>Save</SuccessButton>
+                  <SuccessButton permission={levelKey === "semiFgLv1" ? (isCreateMode ? "B007" : "B029") : levelKey === "semiFgLv2" ? "B005" : undefined} disabled={processing || isGeneratingLevelData}>Save</SuccessButton>
                 )}
               </div>
               {saveError ? (
@@ -830,7 +830,7 @@ export default function MaterialLevelForm({
             <SecondaryButton type="button" onClick={closeCompleteModal} disabled={isCompleting}>
               CANCEL
             </SecondaryButton>
-            <SuccessButton type="button" onClick={handleComplete} disabled={isCompleting}>
+            <SuccessButton type="button" permission={levelKey === "semiFgLv1" ? "B030" : undefined} onClick={handleComplete} disabled={isCompleting}>
               CONFIRM
             </SuccessButton>
           </div>

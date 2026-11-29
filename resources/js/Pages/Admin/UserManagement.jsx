@@ -83,7 +83,7 @@ export default function UserManagement({ auth, users = [], roles = [], employees
         setEditingUser(user);
         editForm.setData({
             employee_name: user.employee_name || '',
-            role: user.role || 'rd',
+            role: user.role?.trim().toLowerCase() || 'rd',
             is_active: Boolean(user.is_active),
         });
     };
@@ -151,7 +151,7 @@ export default function UserManagement({ auth, users = [], roles = [], employees
             route('admin.users.update', user.user_login),
             {
                 employee_name: user.employee_name || '',
-                role: user.role || 'rd',
+                role: user.role?.trim().toLowerCase() || 'rd',
                 is_active: !user.is_active,
             },
             { preserveScroll: true }

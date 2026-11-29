@@ -2,8 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\User;
 use App\Models\Employee;
+use App\Models\User;
+use App\Services\AppSettingsService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -14,8 +15,6 @@ use Inertia\Response;
 
 class UserManagementController extends Controller
 {
-    private const ROLES = ['admin', 'rd', 'pur', 'sc'];
-
     /**
      * Display the user management view.
      */
@@ -41,9 +40,9 @@ class UserManagementController extends Controller
             ->get(['code', 'first_name', 'last_name']);
 
         return Inertia::render('Admin/UserManagement', [
-            'exportToSapTabEnabled' => app(\App\Services\AppSettingsService::class)->exportTabEnabled(),
+            'exportToSapTabEnabled' => app(AppSettingsService::class)->exportTabEnabled(),
             'users' => $users,
-            'roles' => self::ROLES,
+            'roles' => User::ROLES,
             'employees' => $employees,
         ]);
     }
@@ -53,11 +52,15 @@ class UserManagementController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        if ($request->has('role') && is_string($request->input('role'))) {
+            $request->merge(['role' => strtolower(trim($request->input('role')))]);
+        }
+
         $validated = $request->validate([
             'employee_id' => ['required', 'string', 'max:255'],
             'employee_name' => ['required', 'string', 'max:255'],
             'user_login' => ['required', 'string', 'max:255', 'unique:proj1_user,user_login'],
-            'role' => ['required', Rule::in(self::ROLES)],
+            'role' => ['required', Rule::in(User::ROLES)],
             'is_active' => ['required', 'boolean'],
             'password' => ['required', 'confirmed', Password::defaults()],
         ]);
@@ -81,9 +84,13 @@ class UserManagementController extends Controller
     {
         $user = User::where('user_login', $user_login)->firstOrFail();
 
+        if ($request->has('role') && is_string($request->input('role'))) {
+            $request->merge(['role' => strtolower(trim($request->input('role')))]);
+        }
+
         $validated = $request->validate([
             'employee_name' => ['required', 'string', 'max:255'],
-            'role' => ['required', Rule::in(self::ROLES)],
+            'role' => ['required', Rule::in(User::ROLES)],
             'is_active' => ['required', 'boolean'],
         ]);
 
@@ -93,7 +100,7 @@ class UserManagementController extends Controller
             ]);
         }
 
-        if ($request->user()->user_login === $user_login && $validated['role'] !== $user->role) {
+        if ($request->user()->user_login === $user_login && strtolower($validated['role']) !== strtolower(trim((string) $user->role))) {
             return back()->withErrors([
                 'role' => 'You cannot change your own role.',
             ]);

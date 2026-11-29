@@ -410,15 +410,15 @@ export default function BusinessSupplyMaterialId({
       </div>
 
       <div className="flex flex-wrap justify-center gap-3 pt-6">
-        <SecondaryButton type="button" onClick={handleBack}>
+        <SecondaryButton type="button" permission="BS019" onClick={handleBack}>
           BACK
         </SecondaryButton>
         {actionMode === 'create' && (
-          <SecondaryButton type="button" onClick={handleReset}>
+          <SecondaryButton type="button" permission="BS018" onClick={handleReset}>
             RESET
           </SecondaryButton>
         )}
-        <PrimaryButton type="button" onClick={handleNextStep} disabled={!matType || (matType === '1' && !brand) || isLoadingRelatedOptions}>
+        <PrimaryButton type="button" permission="BS017" onClick={handleNextStep} disabled={!matType || (matType === '1' && !brand) || isLoadingRelatedOptions}>
           NEXT
         </PrimaryButton>
       </div>
@@ -461,15 +461,15 @@ export default function BusinessSupplyMaterialId({
       </div>
 
       <div className="flex flex-wrap justify-center gap-3 pt-6">
-        <SecondaryButton type="button" onClick={handleBack}>
+        <SecondaryButton type="button" permission="BS019" onClick={handleBack}>
           BACK
         </SecondaryButton>
         {actionMode === 'create' && (
-          <SecondaryButton type="button" onClick={handleReset}>
+          <SecondaryButton type="button" permission="BS018" onClick={handleReset}>
             RESET
           </SecondaryButton>
         )}
-        <PrimaryButton type="button" onClick={handleNextStep} disabled={!subMatType || isLoadingRelatedOptions}>
+        <PrimaryButton type="button" permission="BS017" onClick={handleNextStep} disabled={!subMatType || isLoadingRelatedOptions}>
           NEXT
         </PrimaryButton>
       </div>
@@ -553,21 +553,21 @@ export default function BusinessSupplyMaterialId({
         </div>
 
         <div className="flex flex-wrap justify-center gap-3 pt-2">
-          <SecondaryButton type="button" onClick={handleBack} disabled={isSaving}>
+          <SecondaryButton type="button" permission="BS022" onClick={handleBack} disabled={isSaving}>
             BACK
           </SecondaryButton>
           {actionMode === 'create' && (
-            <SecondaryButton type="button" onClick={handleReset} disabled={isSaving}>
+            <SecondaryButton type="button" permission="BS021" onClick={handleReset} disabled={isSaving}>
               RESET
             </SecondaryButton>
           )}
           {isDeleteMode && (
-            <DangerButton type="button" onClick={() => setConfirmingDelete(true)} disabled={isSaving || !componentId || !materialDetail}>
+            <DangerButton permission="BS016" type="button" onClick={() => setConfirmingDelete(true)} disabled={isSaving || !componentId || !materialDetail}>
               DELETE
             </DangerButton>
           )}
           {!isViewMode && !isDeleteMode && (
-            <PrimaryButton type="button" onClick={handleSave} disabled={isSaving || !componentId || !materialDetail}>
+            <PrimaryButton permission="BS020" type="button" onClick={handleSave} disabled={isSaving || !componentId || !materialDetail}>
               SAVE
             </PrimaryButton>
           )}
@@ -620,7 +620,7 @@ export default function BusinessSupplyMaterialId({
             <SecondaryButton type="button" onClick={() => setConfirmingDelete(false)} disabled={isSaving}>
               Cancel
             </SecondaryButton>
-            <DangerButton type="button" onClick={handleSave} disabled={isSaving}>
+            <DangerButton permission="BS016" type="button" onClick={handleSave} disabled={isSaving}>
               Delete
             </DangerButton>
           </div>

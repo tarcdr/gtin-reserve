@@ -12,6 +12,7 @@ import Modal from '@/Components/Modal';
 import { getAxiosErrorMessage } from '@/Utils/apiError';
 
 export default function SelectExistingComponent({ auth, scope, context, mode, selected, filters, backUrl }) {
+  const permissionCodes = { fg: ['B002', 'B012', 'B013'], semi1: ['B022', 'B023', 'B024'], raw4: ['B031', 'B032', 'B033'], level1: ['B006', 'B019', 'B019'], level2: ['B004', 'B016', 'B016'] }[scope] || [];
   const isDelete = mode === 'delete';
   const isView = mode === 'view' || isDelete;
   const isLevel = scope === 'level1' || scope === 'level2';
@@ -111,14 +112,14 @@ export default function SelectExistingComponent({ auth, scope, context, mode, se
           <div className="flex flex-wrap justify-center gap-3">
             <SecondaryButton type="button" disabled={processing} onClick={() => router.get(backUrl)}>BACK</SecondaryButton>
             {!isView && <SecondaryButton type="button" disabled={processing} onClick={resetForm}>RESET</SecondaryButton>}
-            {step === 1 ? <PrimaryButton type="button" disabled={!data.mattype || data.subMattype === '' || (requiresBrand && !data.brand) || (scope === 'semi2' && !data.productSubCat) || !context.canWrite} onClick={() => { setLoading(true); setStep(2); }}>NEXT</PrimaryButton> : !isView && <PrimaryButton disabled={processing || loading || !option || option.selectable === false || !context.canWrite}>SAVE</PrimaryButton>}
-            {isView && (scope !== 'raw4' || isDelete) && <DangerButton type="button" disabled={!canDelete || processing} onClick={() => setConfirmDelete(true)}>DELETE</DangerButton>}
+            {step === 1 ? <PrimaryButton permission={permissionCodes[0]} type="button" disabled={!data.mattype || data.subMattype === '' || (requiresBrand && !data.brand) || (scope === 'semi2' && !data.productSubCat) || !context.canWrite} onClick={() => { setLoading(true); setStep(2); }}>NEXT</PrimaryButton> : !isView && <PrimaryButton permission={permissionCodes[0]} disabled={processing || loading || !option || option.selectable === false || !context.canWrite}>SAVE</PrimaryButton>}
+            {isView && (scope !== 'raw4' || isDelete) && <DangerButton permission={permissionCodes[2]} type="button" disabled={!canDelete || processing} onClick={() => setConfirmDelete(true)}>DELETE</DangerButton>}
           </div>
         </form>
       </div>
       <Modal show={confirmDelete} onClose={() => setConfirmDelete(false)} maxWidth="lg">
         <div className="space-y-5 p-6"><h3 className="text-lg font-semibold">Delete {isLevel ? 'Existing BOM' : 'Existing Component'}</h3><p>ลบรายการ {data.componentId} ออกจาก BOM นี้?</p>
-          <div className="flex justify-end gap-3"><SecondaryButton type="button" disabled={processing} onClick={() => setConfirmDelete(false)}>CANCEL</SecondaryButton><DangerButton type="button" disabled={processing} onClick={() => destroy(route('existing-components.delete', { scope }), { onSuccess: () => setConfirmDelete(false), onError: () => setConfirmDelete(false) })}>DELETE</DangerButton></div>
+          <div className="flex justify-end gap-3"><SecondaryButton type="button" disabled={processing} onClick={() => setConfirmDelete(false)}>CANCEL</SecondaryButton><DangerButton permission={permissionCodes[2]} type="button" disabled={processing} onClick={() => destroy(route('existing-components.delete', { scope }), { onSuccess: () => setConfirmDelete(false), onError: () => setConfirmDelete(false) })}>DELETE</DangerButton></div>
         </div>
       </Modal>
     </AuthenticatedLayout>

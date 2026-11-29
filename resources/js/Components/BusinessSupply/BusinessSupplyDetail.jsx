@@ -155,22 +155,22 @@ export default function BusinessSupplyDetail({
           <div className="flex flex-wrap justify-center gap-3">
             {isExisting ? (
               <>
-                <SecondaryButton type="button" onClick={onCancel}>
+                <SecondaryButton permission={isExisting ? "BS005" : "BS004"} type="button" onClick={onCancel}>
                   Cancel
                 </SecondaryButton>
-                <PrimaryButton type="button" onClick={onEdit} disabled={!onEdit}>
+                <PrimaryButton permission="BS007" type="button" onClick={onEdit} disabled={!onEdit}>
                   Edit
                 </PrimaryButton>
-                <DangerButton type="button" onClick={onDelete} disabled={!onDelete}>
+                <DangerButton permission="BS006" type="button" onClick={onDelete} disabled={!onDelete}>
                   Delete
                 </DangerButton>
               </>
             ) : (
               <>
-                <SecondaryButton type="button" onClick={onCancel}>
+                <SecondaryButton permission={isExisting ? "BS005" : "BS004"} type="button" onClick={onCancel}>
                   Cancel
                 </SecondaryButton>
-                <PrimaryButton type="button" onClick={onSave}>
+                <PrimaryButton permission="BS002" type="button" onClick={onSave}>
                   SAVE BS
                 </PrimaryButton>
               </>

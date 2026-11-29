@@ -199,15 +199,21 @@ class RequestFormController extends Controller
      */
     public function confirm(Request $request): RedirectResponse
     {
+        $request->validate(['gtin' => ['required', 'string', 'max:255'], 'search' => ['nullable', 'string', 'max:255']]);
+        $p_error = null;
         $p_gtin       = $request->gtin;
         $p_user_login = $request->user()->user_login;
         $pdo = DB::getPdo();
-        $stmt = $pdo->prepare('BEGIN proj1_button_confirm(:p_gtin, :p_user_login); END;');
+        $stmt = $pdo->prepare('BEGIN proj1_button_confirm(:p_gtin, :p_user_login, :p_error); END;');
         $stmt->bindValue(':p_gtin', $p_gtin, PDO::PARAM_STR);
         $stmt->bindValue(':p_user_login', $p_user_login, PDO::PARAM_STR);
+        $stmt->bindParam(':p_error', $p_error, PDO::PARAM_STR | PDO::PARAM_INPUT_OUTPUT, 4000);
         $stmt->execute();
 
-        return Redirect::route('report');
+        $response = Redirect::route('report', $request->filled('search') ? ['search' => $request->input('search')] : []);
+        $error = trim((string) $this->resolveProcedureErrorMessage($p_error));
+
+        return $error !== '' ? $response->with('error', $error) : $response;
     }
 
     public function report(Request $request): Response

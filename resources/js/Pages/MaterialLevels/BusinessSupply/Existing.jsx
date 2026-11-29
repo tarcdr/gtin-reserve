@@ -358,10 +358,10 @@ export default function BusinessSupplyExisting({
               />
 
               <div className="flex flex-wrap justify-center gap-3 mt-8">
-                <SecondaryButton type="button" onClick={handleCancel}>
+                <SecondaryButton permission="BS005" type="button" onClick={handleCancel}>
                   Cancel
                 </SecondaryButton>
-                <PrimaryButton
+                <PrimaryButton permission="BS007"
                   type="button"
                   onClick={() => router.get(route('business-supply.edit', {
                     bizsupId: detailValues.bomBsId,
@@ -370,10 +370,10 @@ export default function BusinessSupplyExisting({
                 >
                   Edit
                 </PrimaryButton>
-                <DangerButton type="button" onClick={() => setConfirmingDelete(true)} disabled={isCompleted}>
+                <DangerButton permission="BS006" type="button" onClick={() => setConfirmingDelete(true)} disabled={isCompleted}>
                   Delete BS
                 </DangerButton>
-                <SuccessButton type="button" onClick={() => { setCompleteError(''); setConfirmingComplete(true); }} disabled={isCompleted || isCompleting}>
+                <SuccessButton permission="BS008" type="button" onClick={() => { setCompleteError(''); setConfirmingComplete(true); }} disabled={isCompleted || isCompleting}>
                   Complete Business Supply
                 </SuccessButton>
               </div>
@@ -394,7 +394,7 @@ export default function BusinessSupplyExisting({
             <SecondaryButton type="button" onClick={() => setConfirmingDelete(false)}>
               Cancel
             </SecondaryButton>
-            <DangerButton type="button" onClick={handleDelete}>
+            <DangerButton permission="BS006" type="button" onClick={handleDelete}>
               Delete
             </DangerButton>
           </div>
@@ -407,7 +407,7 @@ export default function BusinessSupplyExisting({
           <InputError className="mt-2" message={completeError} />
           <div className="flex justify-end gap-3">
             <SecondaryButton type="button" onClick={() => setConfirmingComplete(false)} disabled={isCompleting}>Cancel</SecondaryButton>
-            <SuccessButton type="button" onClick={handleComplete} disabled={isCompleting}>Confirm</SuccessButton>
+            <SuccessButton permission="BS008" type="button" onClick={handleComplete} disabled={isCompleting}>Confirm</SuccessButton>
           </div>
         </div>
       </Modal>

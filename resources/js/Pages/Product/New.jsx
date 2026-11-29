@@ -508,7 +508,7 @@ export default function ProductNew({ auth, InputData, brands = [], mattypes = []
                 <SecondaryButton type="button" onClick={() => overviewFlow?.returnUrl ? router.get(overviewFlow.returnUrl) : window.history.back()}>
                   Back
                 </SecondaryButton>
-                <PrimaryButton disabled={processing || ((isGeneratingMaterialId || isGeneratingBomId) || (step === 3 && !isBomIdReady))}>
+                <PrimaryButton permission={step === 3 ? "B001" : undefined} disabled={processing || ((isGeneratingMaterialId || isGeneratingBomId) || (step === 3 && !isBomIdReady))}>
                   {step === 1 ? 'Submit' : step === 2 ? 'Generate Suggest Material ID' : 'Save FG'}
                 </PrimaryButton>
               </div>
