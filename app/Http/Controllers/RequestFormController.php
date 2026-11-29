@@ -213,7 +213,14 @@ class RequestFormController extends Controller
         $response = Redirect::route('report', $request->filled('search') ? ['search' => $request->input('search')] : []);
         $error = trim((string) $this->resolveProcedureErrorMessage($p_error));
 
-        return $error !== '' ? $response->with('error', $error) : $response;
+        // Keep this result until the report reads it; background polling must not consume it.
+        if ($error !== '') {
+            $request->session()->put('gtinReportError', $error);
+        } else {
+            $request->session()->forget('gtinReportError');
+        }
+
+        return $response;
     }
 
     public function report(Request $request): Response
@@ -229,7 +236,11 @@ class RequestFormController extends Controller
           array_push($gtins, $m);
         }
       }
-      return Inertia::render('Report', [ "gtins" => $gtins, "search" => $search, ]);
+      return Inertia::render('Report', [
+        'gtins' => $gtins,
+        'search' => $search,
+        'p_error' => $request->session()->pull('gtinReportError'),
+      ]);
     }
 
     public function search(Request $request): RedirectResponse

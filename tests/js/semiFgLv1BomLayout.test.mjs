@@ -39,7 +39,7 @@ const result = await build({
                         const transform = React.useRef(data => data);
                         return { data, errors: {}, processing: false, setData() {}, setError() {}, clearErrors() {}, transform(callback) { transform.current = callback; }, patch(url, options) { globalThis.testFormRequests?.push({ url, data: transform.current(data), options }); } };
                     };
-                ` : args.path === 'layout' ? `import React from 'react'; export default function Layout({ header, children }) { globalThis.testRenderedHeader = header; return <main>{header}{children}</main>; }` : 'export default function Modal() { return null; }',
+                ` : args.path === 'layout' ? `import React from 'react'; export default function Layout({ header, children, ...props }) { globalThis.testRenderedLayoutProps = props; globalThis.testRenderedHeader = header; return <main>{header}{children}</main>; }` : 'export default function Modal() { return null; }',
             }));
         },
     }],
@@ -402,4 +402,15 @@ test('GTIN procedure errors render above the report as escaped alert text', () =
     assert.match(field(html, 'search'), /value="10BS"/);
     const clean = renderToStaticMarkup(React.createElement(GtinReport, { ...props, flash: {} }));
     assert.doesNotMatch(clean, /role="alert"/);
+});
+
+
+test('GTIN report reads p_error directly in position 1 and opts out of global error popup', () => {
+    const html = renderToStaticMarkup(React.createElement(GtinReport, {
+        auth: { user: { user_login: 'tester' } }, p_error: 'TEST', flash: {},
+    }));
+    assert.equal(globalThis.testRenderedLayoutProps.showDatabaseErrorModal, false);
+    assert.match(html, /role="alert"[^>]*>TEST<\/div>/);
+    assert.ok(html.indexOf('role="alert"') < html.indexOf('Download'));
+    assert.ok(html.indexOf('Download') < html.indexOf('<table'));
 });

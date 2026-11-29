@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\RequestFormController;
 use App\Models\User;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -21,8 +22,17 @@ class GtinConfirmErrorTest extends TestCase
     }
 
     #[DataProvider('procedureResults')]
-    public function test_confirm_reads_output_and_flashes_only_nonempty_errors(?string $output, ?string $expected): void
+    public function test_confirm_error_survives_background_poll_and_reaches_real_report_once(?string $output, ?string $expected): void
     {
+        config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:']);
+        DB::purge('sqlite');
+        $connection = DB::connection();
+        $connection->getPdo()->sqliteCreateFunction('to_date', fn ($value, $format) => $value);
+        $connection->getSchemaBuilder()->create('proj1_gtin', function (Blueprint $table) {
+            $table->string('material_id');
+            $table->string('status_gtin');
+            $table->string('last_update')->nullable();
+        });
         $this->actingAs(new User(['user_login' => 'admin3', 'role' => 'admin']));
         $this->app->instance(RequestFormController::class, new class extends RequestFormController
         {
@@ -72,16 +82,24 @@ class GtinConfirmErrorTest extends TestCase
         $pdo->expects($this->once())->method('prepare')
             ->with('BEGIN proj1_button_confirm(:p_gtin, :p_user_login, :p_error); END;')->willReturn($statement);
         DB::shouldReceive('getPdo')->once()->andReturn($pdo);
+        DB::shouldReceive('connection')->andReturn($connection);
+        $this->withSession(['gtinReportError' => 'Old result']);
         $response = $this->patch(route('report.confirm'), ['gtin' => '8858690010005', 'search' => '10BS']);
         $response->assertRedirect(route('report', ['search' => '10BS']));
         $this->assertSame([':p_gtin' => '8858690010005', ':p_user_login' => 'admin3'], $statement->values);
         $this->assertSame([':p_error', PDO::PARAM_STR | PDO::PARAM_INPUT_OUTPUT, 4000], $statement->binding);
         $this->assertTrue($statement->executed);
+        $response->assertSessionMissing('error');
         if ($expected === null) {
-            $response->assertSessionMissing('error');
+            $response->assertSessionMissing('gtinReportError');
         } else {
-            $response->assertSessionHas('error', $expected);
+            $response->assertSessionHas('gtinReportError', $expected);
         }
+        // Exercise the real background request between Confirm and its report redirect.
+        $this->getJson(route('export-to-sap.access'))->assertOk();
+        $this->get(route('report', ['search' => '10BS']))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('Report')->where('p_error', $expected)->where('search', '10BS'));
+        $this->get(route('report'))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('p_error', null));
     }
 
     public function test_error_is_shared_with_report(): void

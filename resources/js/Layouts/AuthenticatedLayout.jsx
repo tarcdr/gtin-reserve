@@ -44,7 +44,7 @@ function UserAvatar({ user }) {
     );
 }
 
-export default function Authenticated({ user, header, pageIdentity = null, onExportTabAccessChange, children }) {
+export default function Authenticated({ user, header, pageIdentity = null, onExportTabAccessChange, showDatabaseErrorModal = true, children }) {
     const [showingNavigationDropdown, setShowingNavigationDropdown] = useState(false);
     const [databaseError, setDatabaseError] = useState('');
     const { flash, overviewFlow, errors, features, auth } = usePage().props;
@@ -429,7 +429,7 @@ export default function Authenticated({ user, header, pageIdentity = null, onExp
             {children}</main>
 
             <Modal
-                show={Boolean(databaseError)}
+                show={showDatabaseErrorModal && Boolean(databaseError)}
                 onClose={() => setDatabaseError('')}
                 maxWidth="lg"
             >

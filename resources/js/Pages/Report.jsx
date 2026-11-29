@@ -9,7 +9,8 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
-export default function Report({ auth, InputData, gtins = [], search = '', flash = {} }) {
+export default function Report({ auth, InputData, gtins = [], search = '', p_error = null, flash = {} }) {
+    const reportError = p_error || flash?.error || '';
     const [confirmingActive, setConfirmingActive] = useState(false);
     const [gtinList, setGtinList] = useState([]);
     const { data, setData: setData2, patch: patch2, errors, processing: processing2 } = useForm({
@@ -54,6 +55,7 @@ export default function Report({ auth, InputData, gtins = [], search = '', flash
     return (
         <AuthenticatedLayout
             user={auth.user}
+            showDatabaseErrorModal={false}
             header={<h2 className="font-semibold text-xl text-gray-800 leading-tight">GTIN_Confirm/Report</h2>}
         >
             <Head title="GTIN_Confirm/Report" />
@@ -87,13 +89,13 @@ export default function Report({ auth, InputData, gtins = [], search = '', flash
             <div className="pb-12">
               <div className="max-w-7xl mx-auto sm:px-6 lg:px-8">
                 <div className="flex flex-wrap items-start justify-between gap-4 mb-2">
-                    {flash.error && (
+                    {reportError && (
                         <div role="alert" className="min-w-0 flex-1 whitespace-pre-wrap break-words rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                            {flash.error}
+                            {reportError}
                         </div>
                     )}
                     <div className="ml-auto">
-                    <PrimaryButton onClick={() => window.open(route('export'))}>Download</PrimaryButton>
+                        <PrimaryButton onClick={() => window.open(route('export'))}>Download</PrimaryButton>
                     </div>
                 </div>
                 <div className="bg-white overflow-hidden shadow-sm sm:rounded-lg">
