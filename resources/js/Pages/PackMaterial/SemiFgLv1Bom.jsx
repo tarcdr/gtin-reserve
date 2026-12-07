@@ -62,8 +62,7 @@ function SemiFgLv1BomForm({ auth, InputData, subMattypes = [], uoms = [] }) {
   };
 
   const handleDelete = () => {
-    router.delete(route(InputData?.deleteFromDetail ? 'packmaterial.semi-fg-lv1-bom.component.detail-delete' : 'packmaterial.semi-fg-lv1-bom.component.delete'), {
-      data: form.data,
+    form.destroy(route(InputData?.deleteFromDetail ? 'packmaterial.semi-fg-lv1-bom.component.detail-delete' : 'packmaterial.semi-fg-lv1-bom.component.delete'), {
       preserveScroll: true,
     });
   };

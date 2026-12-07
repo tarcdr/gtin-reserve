@@ -497,6 +497,7 @@ class ExistingComponentsTest extends TestCase
         $controller->deleteRow = true;
         $this->delete(route('packmaterial.semi-fg-lv2-bom.component.delete'), $input)->assertRedirect(route('material-levels.semi-fg-lv2.new', ['mode' => 'view', 'levelMaterialId' => 'L2', 'fgMaterialId' => 'FG1', 'referentMaterialId' => 'FG1', 'fgBomId' => 'BFG1', 'levelBomId' => 'BL2']))->assertSessionHasNoErrors();
         $this->assertSame(0, DB::connection('oracle')->table($table)->count());
+        $this->delete(route('packmaterial.semi-fg-lv2-bom.component.delete'), $input)->assertRedirect()->assertSessionHasNoErrors()->assertSessionHas('message', 'ไม่พบ Component นี้ใน BOM แล้ว กรุณาตรวจสอบรายการล่าสุด');
     }
 
     public function test_raw_new_database_error_returns_parent_instead_of_deleted_confirmation(): void

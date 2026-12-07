@@ -35,7 +35,10 @@ class SemiFgLv1BomController extends PackMaterialController
     $query = Proj12DmlSemiL1CompM4::query()
       ->whereRaw('TRIM(SEMI_FG_LV1_BOM_ID) = ?', [$context['semiFgLv1BomId']])
       ->whereRaw('TRIM(MATERIAL_ID_M4) = ?', [$componentId]);
-    $row = ($lock ? $query->lockForUpdate() : $query)->first();
+    // Avoid an Oracle pagination inline view around FOR UPDATE.
+    $matches = ($lock ? $query->lockForUpdate() : $query->limit(2))->get();
+    if ($matches->count() > 1) throw ValidationException::withMessages(['delete' => 'พบ Component ซ้ำใน BOM กรุณาตรวจสอบข้อมูล']);
+    $row = $matches->first();
     return $row ? array_map(fn ($v) => is_string($v) ? trim($v) : $v, array_change_key_case($row->getAttributes(), CASE_UPPER)) : null;
   }
 
@@ -154,7 +157,10 @@ class SemiFgLv1BomController extends PackMaterialController
     [$context, $debug] = DB::connection('oracle')->transaction(function () use ($request) {
       $context = $this->ownerContext($request, true);
       $component = $this->component($context, trim((string) $request->componentId), true);
-      abort_unless($component, 404);
+      if (!$component) {
+        \Illuminate\Support\Facades\Log::notice('packmaterial.component-delete.already-absent', $context + ['componentId' => trim((string) $request->componentId)]);
+        return [$context, null];
+      }
       if (!$this->canChange($request, $context, $component)) abort(403);
       $debug = $this->deleteSemiFgLv1ComponentBom(array_merge($request->validated(), $context, [
         'ownerLevel' => 'semiFgLv1', 'semiFgLvBomId' => $context['semiFgLv1BomId'],
@@ -173,6 +179,6 @@ class SemiFgLv1BomController extends PackMaterialController
       'fgMaterialId' => $context['fgMaterialId'], 'referentMaterialId' => $context['fgMaterialId'],
       'fgBomId' => $context['fgBomId'], 'levelBomId' => $context['semiFgLv1BomId'],
       'parentLevelBomId' => $context['semiFgLv2BomId'],
-    ])->with('message', 'Delete procedure executed.')->with('deleteDebug', $debug);
+    ])->with('message', $debug === null ? 'ไม่พบ Component นี้ใน BOM แล้ว กรุณาตรวจสอบรายการล่าสุด' : 'Delete procedure executed.')->with('deleteDebug', $debug);
   }
 }

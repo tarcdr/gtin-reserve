@@ -40,6 +40,7 @@ class SemiFgLv1BomFlowTest extends TestCase
         $this->insert('PROJ1_2_COMP_SEMI_L1_V', ['CODE_SUB_CAT' => '4002', 'SUB_MATTYPE' => '0']);
         $this->app->instance(SemiFgLv1BomController::class, new class extends SemiFgLv1BomController {
             public bool $deleteRow = true;
+            public int $deleteCalls = 0;
             public function __construct() { $this->uoms = [['code' => 'DAY']]; $this->packSubMattypesList = [['code' => '0']]; }
             protected function saveSemiFgLv1ComponentBom(array $data, ?string $userLogin = null, ?string $userRole = null): void
             {
@@ -50,6 +51,7 @@ class SemiFgLv1BomFlowTest extends TestCase
             }
             protected function deleteSemiFgLv1ComponentBom(array $data, ?string $userLogin = null, ?string $userRole = null): array
             {
+                $this->deleteCalls++;
                 if ($this->deleteRow) DB::connection('oracle')->table('PROJ1_2_DML_SEMI_L1_COMP_M4')->where('SEMI_FG_LV1_BOM_ID', $data['semiFgLvBomId'])->where('MATERIAL_ID_M4', $data['componentId'])->delete();
                 return [];
             }
@@ -256,6 +258,25 @@ class SemiFgLv1BomFlowTest extends TestCase
             ->assertSessionHas('deleteDebug.postDelete.rowStillExists', true)
             ->assertSessionHas('deleteDebug.postDelete.statusRow', 'INS');
         $this->assertSame(1, DB::connection('oracle')->table('PROJ1_2_DML_SEMI_L1_COMP_M4')->count());
+    }
+
+    public function test_repeated_detail_delete_returns_live_owner_without_calling_procedure_again(): void
+    {
+        $this->createComponent();
+        $controller = $this->app->make(SemiFgLv1BomController::class);
+        $url = route('packmaterial.semi-fg-lv1-bom.component.detail-delete');
+        $first = $this->delete($url, $this->input)->assertRedirect()->assertSessionHasNoErrors();
+        $this->delete($url, $this->input)->assertRedirect($first->headers->get('Location'))->assertSessionHasNoErrors()
+            ->assertSessionHas('message', 'ไม่พบ Component นี้ใน BOM แล้ว กรุณาตรวจสอบรายการล่าสุด');
+        $this->assertSame(1, $controller->deleteCalls);
+        $this->assertSame(0, DB::connection('oracle')->table('PROJ1_2_DML_SEMI_L1_COMP_M4')->count());
+    }
+
+    public function test_delete_with_foreign_parent_still_returns_404(): void
+    {
+        $this->createComponent();
+        $this->delete(route('packmaterial.semi-fg-lv1-bom.component.detail-delete'), array_replace($this->input, ['semiFgLvBomId' => 'FOREIGN']))->assertNotFound();
+        $this->assertSame(0, $this->app->make(SemiFgLv1BomController::class)->deleteCalls);
     }
 
 }

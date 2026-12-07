@@ -21,7 +21,7 @@ export default function useBomMaterialFormController({
   const [isGeneratingComponentId, setIsGeneratingComponentId] = useState(false);
   const [productCategoryOptions, setProductCategoryOptions] = useState([]);
   const [productSubCategoryOptions, setProductSubCategoryOptions] = useState([]);
-  const { data, setData, patch, errors, processing, setError, clearErrors } = useForm(
+  const { data, setData, patch, delete: destroy, errors, processing, setError, clearErrors } = useForm(
     buildBomMaterialInitialData({
       InputData,
       ownerLevel,
@@ -273,6 +273,7 @@ export default function useBomMaterialFormController({
     primaryActionLabel,
     backLabel,
     handleSubmit: submit,
+    destroy,
     handleSubMattypeChange,
     handleProductSubCategoryChange,
     handleSearchDescChange: (value) => setData('searchDesc', value),

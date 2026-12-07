@@ -97,4 +97,23 @@ class OracleParentLockTest extends TestCase
         $this->oracle->missingTable = 'PROJ1_2_DML_SEMI_L1_BOM';
         $this->assertNull(app(BomContextService::class)->level(1, 'BFG', 'MISSING', true, false, 'BL2'));
     }
+
+    public function test_lv1_component_delete_locks_the_base_table_without_pagination(): void
+    {
+        $controller = new class extends \App\Http\Controllers\SemiFgLv1BomController { public function __construct() {} };
+        $method = new \ReflectionMethod(\App\Http\Controllers\SemiFgLv1BomController::class, 'component');
+        $previousResolver = \Illuminate\Database\Eloquent\Model::getConnectionResolver();
+        \Illuminate\Database\Eloquent\Model::setConnectionResolver(new \Illuminate\Database\ConnectionResolver(['oracle' => $this->oracle]));
+        try {
+            $row = $method->invoke($controller, ['semiFgLv1BomId' => 'BL1'], 'M4', true);
+        } finally {
+            \Illuminate\Database\Eloquent\Model::setConnectionResolver($previousResolver);
+        }
+        $this->assertSame('M4', $row['MATERIAL_ID_M4']);
+        [$sql, $bindings] = $this->oracle->queries[0];
+        $this->assertStringEndsWith('for update', strtolower(trim($sql)));
+        $this->assertStringNotContainsString('rownum', strtolower($sql));
+        $this->assertStringNotContainsString('from (', strtolower($sql));
+        $this->assertSame(['BL1', 'M4'], $bindings);
+    }
 }

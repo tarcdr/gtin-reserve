@@ -33,7 +33,7 @@ const result = await build({
                     export const Head = () => null;
                     export const Link = ({ href, children, ...props }) => React.createElement('a', { href, ...props }, children);
                     export const router = { get() {}, delete() {} };
-                    export const usePage = () => ({ props: { auth: { user: { user_login: 'tester' }, buttonPermissions: globalThis.testButtonPermissions ?? Object.fromEntries([...Array.from({length: 39}, (_, i) => 'B' + String(i + 1).padStart(3, '0')), ...Array.from({length: 22}, (_, i) => 'BS' + String(i + 1).padStart(3, '0'))].map(code => [code, true])), canManageExportTab: globalThis.testCanManageExportTab === true }, errors: {}, features: { exportToSapTabEnabled: globalThis.testExportTabEnabled !== false } } });
+                    export const usePage = () => ({ props: { auth: { user: { user_login: 'tester' }, buttonPermissions: globalThis.testButtonPermissions ?? Object.fromEntries([...Array.from({length: 39}, (_, i) => 'B' + String(i + 1).padStart(3, '0')), ...Array.from({length: 22}, (_, i) => 'BS' + String(i + 1).padStart(3, '0'))].map(code => [code, true])), canManageExportTab: globalThis.testCanManageExportTab === true }, errors: globalThis.testPageErrors ?? {}, features: { exportToSapTabEnabled: globalThis.testExportTabEnabled !== false } } });
                     export const useForm = initial => {
                         const [data] = React.useState(initial);
                         const transform = React.useRef(data => data);
@@ -526,4 +526,25 @@ test('ADMIN can delete Semi FG Existing components from either level while conte
         const locked = renderToStaticMarkup(React.createElement(ExistingPage, { ...props, context: { ...props.context, canWrite: false } }));
         assert.match(locked, /<button[^>]*disabled=""[^>]*>DELETE<\/button>/);
     }
+});
+
+
+test('FG page displays level delete server errors and explains the LV2 dependency lock', () => {
+    const previousRoute = globalThis.route;
+    globalThis.route = name => name;
+    globalThis.testPageErrors = { delete: 'Procedure returned P_CNT_ROW = 0' };
+    try {
+        const props = { auth: { user: { user_login: 'admin3', role: 'admin' } }, InputData: {
+            materialId: 'FG1', bomId: 'BFG1', mattype: '1', fgStatus: 'INS',
+            semiFgLv2: { bomId: 'BL2', id: 'L2', statusRow: 'INS' },
+            semiFgLv1: { bomId: 'BL1', id: 'L1', statusRow: 'INS' },
+        } };
+        const html = renderToStaticMarkup(React.createElement(ProductPage, props));
+        assert.match(html, /role="alert"[^>]*>Procedure returned P_CNT_ROW = 0/);
+        assert.match(html, /id="lv2-delete-dependency"/);
+        assert.match(html, /<button[^>]*disabled=""[^>]*>\s*DELETE SEMI FG LV2/);
+        const unlocked = renderToStaticMarkup(React.createElement(ProductPage, { ...props, InputData: { ...props.InputData, semiFgLv1: null } }));
+        assert.doesNotMatch(unlocked, /id="lv2-delete-dependency"/);
+        assert.doesNotMatch(unlocked, /<button[^>]*disabled=""[^>]*>\s*DELETE SEMI FG LV2/);
+    } finally { globalThis.route = previousRoute; delete globalThis.testPageErrors; }
 });

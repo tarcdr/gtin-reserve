@@ -125,7 +125,11 @@ class SemiFgLv2BomController extends PackMaterialController
         ->whereRaw('TRIM(SEMI_FG_LV2_BOM_ID) = ?', [$context['semiFgLv2BomId']])
         ->whereRaw('TRIM(MATERIAL_ID_M5) = ?', [trim((string) $request->componentId)]);
       $matches = $rows()->lockForUpdate()->get();
-      abort_unless($matches->count() === 1, 404);
+      if ($matches->isEmpty()) {
+        \Illuminate\Support\Facades\Log::notice('packmaterial.component-delete.already-absent', $context + ['componentId' => trim((string) $request->componentId)]);
+        return [$context, null];
+      }
+      if ($matches->count() !== 1) throw ValidationException::withMessages(['delete' => 'พบ Component ซ้ำใน BOM กรุณาตรวจสอบข้อมูล']);
       $row = array_change_key_case((array) $matches->first(), CASE_UPPER);
       abort_unless(ExistingComponentService::canChangeRow($row, $request->user()->user_login, $request->user()->role), 403);
       $debug = $this->deleteSemiFgLv2ComponentBom(array_merge($request->validated(), $context, [
@@ -145,6 +149,6 @@ class SemiFgLv2BomController extends PackMaterialController
       'mode' => 'view', 'levelMaterialId' => $context['levelMaterialId'],
       'fgMaterialId' => $context['fgMaterialId'], 'referentMaterialId' => $context['fgMaterialId'],
       'fgBomId' => $context['fgBomId'], 'levelBomId' => $context['semiFgLv2BomId'],
-    ])->with('message', 'Deleted component.')->with('deleteDebug', $debug);
+    ])->with('message', $debug === null ? 'ไม่พบ Component นี้ใน BOM แล้ว กรุณาตรวจสอบรายการล่าสุด' : 'Deleted component.')->with('deleteDebug', $debug);
   }
 }

@@ -483,6 +483,18 @@ class PackMaterialController extends Controller
     return $debug;
   }
 
+  protected function requireDeletedRows(array $debug): array
+  {
+    if ((int) ($debug['countRow'] ?? 0) <= 0) {
+      session()->flash('deleteDebug', $debug);
+      Log::warning('packmaterial.level-delete.zero-rows', $debug);
+      throw ValidationException::withMessages([
+        'delete' => 'Procedure ไม่รายงานแถวที่ลบ (P_CNT_ROW = 0) กรุณาตรวจสอบรายการและเงื่อนไขในฐานข้อมูล',
+      ]);
+    }
+    return $debug;
+  }
+
   protected function requireDeleteValue(string $value, string $field, string $message): string
   {
     $value = trim($value);
@@ -567,7 +579,14 @@ class PackMaterialController extends Controller
         'fgBomId' => $fgBomId, 'semiFgLv2BomId' => $semiFgLv2BomId,
       ], true);
       $service->requireWritable($context);
-      return $this->callDeleteProcedure('PROJ1_2_DEL_BOM_SEMI_L2', [
+      foreach (['PROJ1_2_DML_SEMI_L1_BOM', 'PROJ1_2_DML_SEMI_L1_BOM_EXIST'] as $table) {
+        if (DB::connection('oracle')->getSchemaBuilder()->hasTable($table)
+          && DB::connection('oracle')->table($table)->whereRaw('TRIM(FG_BOM_ID) = ?', [$fgBomId])
+            ->whereRaw('TRIM(SEMI_FG_LV2_BOM_ID) = ?', [$semiFgLv2BomId])->exists()) {
+          throw ValidationException::withMessages(['delete' => 'ต้องลบ Semi FG Level 1 ที่ผูกอยู่ใต้ Level 2 นี้ออกก่อน ทั้ง New และ From existing']);
+        }
+      }
+      return $this->requireDeletedRows($this->callDeleteProcedure('PROJ1_2_DEL_BOM_SEMI_L2', [
         'P_FG_BOM_ID' => $fgBomId,
         'P_SEMI_FG_LV2_BOM_ID' => $semiFgLv2BomId,
         'P_USER_ROLE' => (string) ($userRole ?: 'GTIN'),
@@ -576,7 +595,7 @@ class PackMaterialController extends Controller
         'ownerLevel' => 'semiFgLv2',
         'fgBomId' => $fgBomId,
         'semiFgLv2BomId' => $semiFgLv2BomId,
-      ]);
+      ]));
     });
   }
 
@@ -636,19 +655,24 @@ class PackMaterialController extends Controller
       'Semi FG LV1 BOM ID is required.'
     );
 
-    return $this->callDeleteProcedure('PROJ1_2_DEL_BOM_SEMI_L1', [
-      'P_FG_BOM_ID' => $fgBomId,
-      'P_SEMI_FG_LV2_BOM_ID' => $semiFgLv2BomId,
-      'P_SEMI_FG_LV1_BOM_ID' => $semiFgLv1BomId,
-      'P_USER_ROLE' => (string) ($userRole ?: 'GTIN'),
-      'P_USER' => (string) ($userLogin ?: 'system'),
-    ], [
-      'ownerLevel' => 'semiFgLv1',
-      'deleteScope' => $isLevelDelete ? 'level' : 'component',
-      'fgBomId' => $fgBomId,
-      'semiFgLv2BomId' => $semiFgLv2BomId,
-      'semiFgLv1BomId' => $semiFgLv1BomId,
-    ]);
+    return DB::connection('oracle')->transaction(function () use ($data, $fgBomId, $semiFgLv2BomId, $semiFgLv1BomId, $userLogin, $userRole, $isLevelDelete) {
+      $service = app(\App\Services\ExistingComponentService::class);
+      $context = $service->context('semi1', [
+        'fgMaterialId' => $this->requireDeleteValue($this->firstFilledString($data, ['fgMaterialId', 'referentMaterialId']), 'fgMaterialId', 'FG Material ID is required.'),
+        'fgBomId' => $fgBomId, 'semiFgLv2BomId' => $semiFgLv2BomId, 'semiFgLv1BomId' => $semiFgLv1BomId,
+      ], true);
+      $service->requireWritable($context);
+      return $this->requireDeletedRows($this->callDeleteProcedure('PROJ1_2_DEL_BOM_SEMI_L1', [
+        'P_FG_BOM_ID' => $fgBomId,
+        'P_SEMI_FG_LV2_BOM_ID' => $semiFgLv2BomId,
+        'P_SEMI_FG_LV1_BOM_ID' => $semiFgLv1BomId,
+        'P_USER_ROLE' => (string) ($userRole ?: 'GTIN'),
+        'P_USER' => (string) ($userLogin ?: 'system'),
+      ], [
+        'ownerLevel' => 'semiFgLv1', 'deleteScope' => $isLevelDelete ? 'level' : 'component',
+        'fgBomId' => $fgBomId, 'semiFgLv2BomId' => $semiFgLv2BomId, 'semiFgLv1BomId' => $semiFgLv1BomId,
+      ]));
+    });
   }
 
   protected function deleteSemiFgLv1ComponentBom(array $data, ?string $userLogin = null, ?string $userRole = null): array

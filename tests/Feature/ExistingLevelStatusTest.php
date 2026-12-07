@@ -114,7 +114,7 @@ class ExistingLevelStatusTest extends TestCase
             protected function callDeleteProcedure(string $program, array $bindings, array $context = []): array
             {
                 $this->calls++;
-                return [];
+                return ['countRow' => 1];
             }
         };
         $this->app->instance(\App\Http\Controllers\SemiFgLv2BomController::class, $controller);
@@ -129,6 +129,48 @@ class ExistingLevelStatusTest extends TestCase
         $this->assertSame($allowed ? 1 : 0, $controller->calls);
         $this->assertSame(1, DB::connection('oracle')->table('PROJ1_2_DML_SEMI_L2_BOM')->count());
         $this->assertSame(0, DB::connection('oracle')->transactionLevel());
+    }
+
+    public static function outerLevels(): array { return [[1], [2]]; }
+
+    #[DataProvider('outerLevels')]
+    public function test_outer_level_delete_reports_zero_rows_instead_of_success(int $level): void
+    {
+        $this->seedLevel(2, 'INS');
+        if ($level === 1) $this->seedLevel(1, 'INS');
+        $class = $level === 1 ? \App\Http\Controllers\SemiFgLv1BomController::class : \App\Http\Controllers\SemiFgLv2BomController::class;
+        $controller = $level === 1
+            ? new class extends \App\Http\Controllers\SemiFgLv1BomController {
+                public function __construct() {}
+                protected function callDeleteProcedure(string $program, array $bindings, array $context = []): array { return ['program' => $program, 'countRow' => 0, 'rawError' => '', 'bindings' => $bindings]; }
+              }
+            : new class extends \App\Http\Controllers\SemiFgLv2BomController {
+                public function __construct() {}
+                protected function callDeleteProcedure(string $program, array $bindings, array $context = []): array { return ['program' => $program, 'countRow' => 0, 'rawError' => '', 'bindings' => $bindings]; }
+              };
+        $this->app->instance($class, $controller);
+        $this->actingAs(new \App\Models\User(['user_login' => 'tester', 'role' => 'admin', 'is_active' => true]));
+        $form = '/product/view?materialId=FG1';
+        $response = $this->from($form)->delete(route('packmaterial.semi-fg-lv'.$level.'-bom.delete'), [
+            ...$this->input, 'semiFgLvBomId' => $level === 1 ? 'BL1-BL2' : 'BL2',
+            'deleteScope' => 'level', 'backRoute' => 'product.view', 'referentMaterialId' => 'FG1',
+        ]);
+        $response->assertRedirect($form)->assertSessionHasErrors('delete')->assertSessionHas('deleteDebug.countRow', 0)
+            ->assertSessionHas('deleteDebug.program', 'PROJ1_2_DEL_BOM_SEMI_L'.$level);
+    }
+
+    public function test_lv2_outer_delete_is_blocked_while_lv1_exists_before_calling_procedure(): void
+    {
+        $this->seedLevel(2, 'INS'); $this->seedLevel(1, 'INS');
+        $controller = new class extends \App\Http\Controllers\SemiFgLv2BomController {
+            public int $calls = 0;
+            public function __construct() {}
+            protected function callDeleteProcedure(string $program, array $bindings, array $context = []): array { $this->calls++; return ['countRow' => 1]; }
+        };
+        $this->app->instance(\App\Http\Controllers\SemiFgLv2BomController::class, $controller);
+        $this->actingAs(new \App\Models\User(['user_login' => 'tester', 'role' => 'admin', 'is_active' => true]));
+        $this->delete(route('packmaterial.semi-fg-lv2-bom.delete'), [...$this->input, 'semiFgLvBomId' => 'BL2', 'deleteScope' => 'level'])->assertSessionHasErrors('delete');
+        $this->assertSame(0, $controller->calls);
     }
 
 }

@@ -30,7 +30,7 @@ class Handler extends ExceptionHandler
     public function register(): void
     {
         $this->renderable(function (NotFoundHttpException $exception, Request $request) {
-            if (!$request->routeIs('raw-child.*', 'packmaterial.semi-fg-lv1-bom.new')) return null;
+            if (!$request->routeIs('raw-child.*', 'packmaterial.semi-fg-lv1-bom.new', 'packmaterial.semi-fg-lv1-bom.component.*', 'packmaterial.semi-fg-lv2-bom.component.delete')) return null;
             $frames = array_values(array_filter($exception->getTrace(), fn ($frame) => isset($frame['file']) && str_starts_with($frame['file'], app_path().DIRECTORY_SEPARATOR)));
             Log::warning('raw-child.flow.not-found', [
                 'traceId' => $request->attributes->get('rawChildDeleteTrace')

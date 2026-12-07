@@ -43,7 +43,9 @@ export default function ProductDetail({ auth, InputData, isDisabled = true, isEd
   const [isCompleteLoading, setIsCompleteLoading] = useState(false);
   const [completeError, setCompleteError] = useState('');
   const [completeResult, setCompleteResult] = useState(null);
-  const completeResponse = usePage().props?.flash?.completeResponse;
+  const pageProps = usePage().props;
+  const pageErrors = pageProps.errors || {};
+  const completeResponse = pageProps.flash?.completeResponse;
   const subMattypeOptions = ['0', '1', '2', '3'];
   const { data, setData, patch, errors, processing } = useForm({
     brand: InputData?.brand || '',
@@ -194,7 +196,7 @@ export default function ProductDetail({ auth, InputData, isDisabled = true, isEd
   };
 
   const confirmDelete = () => {
-    if (!deleteTarget) {
+    if (!deleteTarget || isDeleting) {
       return;
     }
 
@@ -219,7 +221,7 @@ export default function ProductDetail({ auth, InputData, isDisabled = true, isEd
           materialIdM5: '',
         },
         preserveScroll: true,
-        preserveState: false,
+        preserveState: 'errors',
         onError: (nextErrors) => setDeleteError(nextErrors.delete || nextErrors.componentId || nextErrors.semiFgLvBomId || 'Unable to delete Semi FG Level 2.'),
         onSuccess: closeDeleteModal,
         onFinish: () => {
@@ -248,7 +250,7 @@ export default function ProductDetail({ auth, InputData, isDisabled = true, isEd
           materialIdM4: '',
         },
         preserveScroll: true,
-        preserveState: false,
+        preserveState: 'errors',
         onError: (nextErrors) => setDeleteError(nextErrors.delete || nextErrors.componentId || nextErrors.semiFgLvBomId || 'Unable to delete Semi FG Level 1.'),
         onSuccess: closeDeleteModal,
         onFinish: () => {
@@ -269,7 +271,7 @@ export default function ProductDetail({ auth, InputData, isDisabled = true, isEd
         subMattype: data.subMattype,
       },
       preserveScroll: true,
-      preserveState: false,
+      preserveState: 'errors',
       onError: (nextErrors) => setDeleteError(nextErrors.delete || nextErrors.materialId || nextErrors.bomId || 'Unable to delete FG Material.'),
       onSuccess: closeDeleteModal,
       onFinish: () => {
@@ -321,6 +323,8 @@ export default function ProductDetail({ auth, InputData, isDisabled = true, isEd
   const isSemiFgLv1Complete = isCompleteStatus(semiFgLv1?.statusRow);
   const isLv2Locked = ['COM', 'ETS'].includes(normalizedFgStatus) || ['COM', 'ETS'].includes(normalizeStatus(semiFgLv2?.statusRow));
   const isLv1Locked = isLv2Locked || ['COM', 'ETS'].includes(normalizeStatus(semiFgLv1?.statusRow));
+  const hasLv1UnderLv2 = hasSemiFgLv1 || existingLv1.some((item) => item.semiFgLv2BomId === semiFgLv2?.bomId);
+  const levelDeleteError = deleteError || pageErrors.delete || pageErrors.componentId || errors.delete || '';
   const canCompleteBySemiFgStatus =
     (!hasSemiFgLv2BomId && !hasSemiFgLv1BomId) ||
     (hasSemiFgLv2BomId && isSemiFgLv2Complete && !hasSemiFgLv1BomId) ||
@@ -704,7 +708,8 @@ export default function ProductDetail({ auth, InputData, isDisabled = true, isEd
                             <DangerButton
                               type="button"
                               permission="B017" onClick={() => openDeleteModal({ type: 'semiFgLv2', item: semiFgLv2, label: 'Semi FG Level 2' })}
-                              disabled={isLv2Locked || hasSemiFgLv1 || existingLv1.some((item) => item.semiFgLv2BomId === semiFgLv2.bomId)}
+                              disabled={isLv2Locked || hasLv1UnderLv2}
+                              aria-describedby={hasLv1UnderLv2 ? 'lv2-delete-dependency' : undefined}
                             >
                               DELETE SEMI FG LV2
                             </DangerButton>
@@ -719,6 +724,7 @@ export default function ProductDetail({ auth, InputData, isDisabled = true, isEd
                               View Semi FG Level 2
                             </SecondaryButton>
                           </div>
+                          {hasLv1UnderLv2 && <p id="lv2-delete-dependency" role="status" className="text-sm text-gray-600">ต้องลบ Semi FG Level 1 ที่ผูกอยู่ใต้ Level 2 นี้ออกก่อน ทั้ง New และ From existing</p>}
                         </div>
                       ) : (
                         <SuccessButton type="button" permission="B005" onClick={() => goToSemiFgLv2()} disabled={!isDisabled || isCompleted}>
@@ -810,7 +816,7 @@ export default function ProductDetail({ auth, InputData, isDisabled = true, isEd
                   <SuccessButton permission="B001" disabled={processing}>Save FG</SuccessButton>
                 )}
               </div>
-              <InputError className="text-center" message={deleteError || errors.delete} />
+              {levelDeleteError && <p role="alert" className="text-center text-sm text-red-600">{levelDeleteError}</p>}
             </form>
           </div>
         </div>
@@ -822,7 +828,7 @@ export default function ProductDetail({ auth, InputData, isDisabled = true, isEd
           <p className="text-sm text-gray-600">
             Are you sure you want to delete {deleteTarget?.item?.bomId || deleteTarget?.item?.id || deleteTarget?.item?.materialId || data.materialId || 'this item'}?
           </p>
-          <InputError className="mt-2" message={deleteError} />
+          <InputError className="mt-2" message={levelDeleteError} />
           <div className="flex justify-end gap-3">
             <SecondaryButton type="button" onClick={closeDeleteModal} disabled={processing || isDeleting}>
               Cancel

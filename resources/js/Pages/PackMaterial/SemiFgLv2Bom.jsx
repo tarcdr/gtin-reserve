@@ -37,8 +37,7 @@ export default function SemiFgLv2Bom({ auth, InputData, subMattypes = [], uoms =
   };
 
   const handleDelete = () => {
-    router.delete(route('packmaterial.semi-fg-lv2-bom.component.delete'), {
-      data: form.data,
+    form.destroy(route('packmaterial.semi-fg-lv2-bom.component.delete'), {
       preserveScroll: true,
     });
   };
