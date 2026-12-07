@@ -131,7 +131,14 @@ class SemiFgLv2BomController extends PackMaterialController
       $debug = $this->deleteSemiFgLv2ComponentBom(array_merge($request->validated(), $context, [
         'ownerLevel' => 'semiFgLv2', 'semiFgLvBomId' => $context['semiFgLv2BomId'],
       ]), $request->user()->user_login, $request->user()->role);
-      if ($rows()->exists()) throw ValidationException::withMessages(['delete' => 'Procedure ยังไม่ได้ลบ Component นี้ กรุณาตรวจสอบรายการและเงื่อนไขในฐานข้อมูล']);
+      $remaining = $rows()->first();
+      if ($remaining) {
+        $remaining = array_change_key_case((array) $remaining, CASE_UPPER);
+        $debug['postDelete'] = ['rowStillExists' => true, 'componentId' => $remaining['MATERIAL_ID_M5'], 'statusRow' => $remaining['STATUS_ROW'] ?? null];
+        $request->session()->flash('deleteDebug', $debug);
+        \Illuminate\Support\Facades\Log::warning('packmaterial.component-delete.row-remains', $debug);
+        throw ValidationException::withMessages(['delete' => 'หลังเรียก Procedure ยังพบ Component นี้ กรุณาตรวจสอบผลลัพธ์และเงื่อนไขในฐานข้อมูล']);
+      }
       return [$context, $debug];
     });
     return Redirect::route('material-levels.semi-fg-lv2.new', [

@@ -252,7 +252,9 @@ class SemiFgLv1BomFlowTest extends TestCase
     {
         $this->createComponent();
         $this->app->make(SemiFgLv1BomController::class)->deleteRow = false;
-        $this->delete(route('packmaterial.semi-fg-lv1-bom.component.delete'), $this->input)->assertSessionHasErrors('delete');
+        $this->delete(route('packmaterial.semi-fg-lv1-bom.component.delete'), $this->input)->assertSessionHasErrors('delete')
+            ->assertSessionHas('deleteDebug.postDelete.rowStillExists', true)
+            ->assertSessionHas('deleteDebug.postDelete.statusRow', 'INS');
         $this->assertSame(1, DB::connection('oracle')->table('PROJ1_2_DML_SEMI_L1_COMP_M4')->count());
     }
 
