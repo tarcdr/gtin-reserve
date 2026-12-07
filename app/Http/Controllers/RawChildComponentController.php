@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Services\ExistingComponentService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
@@ -40,7 +42,16 @@ class RawChildComponentController extends PackMaterialController
         if ($mode !== 'create') {
             $request->validate(['childId' => ['required', 'string']]);
             $record = $this->rows($context)->whereRaw('TRIM(COMP_M4_MATERIAL_ID_M4) = ?', [$request->childId])->first();
-            abort_unless($record, 404);
+            if (!$record) {
+                // A failed delete response may return to a confirmation URL for a child already removed by Oracle.
+                $request->session()->keep(['error', 'rawChildDeleteTrace']);
+                $errors = $request->session()->get('errors');
+                $message = $errors instanceof \Illuminate\Support\ViewErrorBag
+                    ? implode(' ', $errors->getBag('default')->all()) : '';
+                return redirect($this->back($context))->withErrors([
+                    'rawDelete' => $message ?: 'ไม่พบ Component นี้ รายการอาจถูกลบแล้ว กรุณาตรวจสอบรายการล่าสุด',
+                ]);
+            }
             $row = array_map(fn ($v) => is_string($v) ? trim($v) : $v, array_change_key_case((array) $record, CASE_UPPER));
             if (empty($row['PROD_SUB_CAT'])) {
                 // This is a generated New component: the existing generator prefixes IDs with the four-character product subcategory.
@@ -101,25 +112,58 @@ class RawChildComponentController extends PackMaterialController
 
     public function remove(Request $request)
     {
-        $request->validate(['childId' => ['required', 'string']]);
-        return DB::connection('oracle')->transaction(function () use ($request) {
-            $context = $this->context($request); $service = app(ExistingComponentService::class);
-            $context = $service->context('raw4', $context, true);
-            $service->requireWritable($context);
-            $backUrl = $this->back($context);
-            $matches = $this->rows($context)->whereRaw('TRIM(COMP_M4_MATERIAL_ID_M4) = ?', [$request->childId])->lockForUpdate()->get();
-            if ($matches->count() !== 1) throw ValidationException::withMessages(['componentId' => 'รายการนี้ลบไม่ได้']);
-            $row = array_map(fn ($v) => is_string($v) ? trim($v) : $v, array_change_key_case((array) $matches->first(), CASE_UPPER));
-            if (!ExistingComponentService::canChangeRow($row, $request->user()->user_login, $request->user()->role)) {
-                throw ValidationException::withMessages(['componentId' => 'รายการนี้ลบไม่ได้']);
-            }
-            $service->callProcedure('PROJ1_2_DEL_COMP_BOM_SL1_M4', [
-                'P_FG_BOM_ID' => $context['fgBomId'], 'P_SEMI_FG_LV2_BOM_ID' => $context['semiFgLv2BomId'],
-                'P_SEMI_FG_LV1_BOM_ID' => $context['semiFgLv1BomId'], 'P_MASTER_MATERIAL_ID_M4' => $context['masterMaterialId'],
-                'P_COMP_M4_MATERIAL_ID_M4' => $row['COMP_M4_MATERIAL_ID_M4'], 'P_STATUS_ROW' => $row['STATUS_ROW'],
-                'P_USER_ROLE_DELETE' => $request->user()->role, 'P_USER_DELETE' => $request->user()->user_login,
+        $traceId = (string) Str::uuid();
+        $request->attributes->set('rawChildDeleteTrace', $traceId);
+        $stage = 'validate';
+        $logContext = [
+            'traceId' => $traceId, 'route' => $request->route()?->getName(),
+            'user' => $request->user()?->user_login,
+            'ids' => $request->only(['fgMaterialId', 'fgBomId', 'semiFgLv2BomId', 'semiFgLv1BomId', 'masterMaterialId', 'childId']),
+        ];
+        Log::info('raw-child.delete.started', $logContext);
+        try {
+            $request->validate(['childId' => ['required', 'string']]);
+            $response = DB::connection('oracle')->transaction(function () use ($request, $traceId, $logContext, &$stage) {
+                $stage = 'resolve-parent';
+                $context = $this->context($request); $service = app(ExistingComponentService::class);
+                $stage = 'lock-parent';
+                $context = $service->context('raw4', $context, true);
+                $service->requireWritable($context);
+                $backUrl = $this->back($context);
+                $request->attributes->set('rawChildReturnUrl', $backUrl);
+                $stage = 'lock-child';
+                $matches = $this->rows($context)->whereRaw('TRIM(COMP_M4_MATERIAL_ID_M4) = ?', [$request->childId])->lockForUpdate()->get();
+                if ($matches->count() !== 1) throw ValidationException::withMessages(['componentId' => 'รายการนี้ลบไม่ได้']);
+                $row = array_map(fn ($v) => is_string($v) ? trim($v) : $v, array_change_key_case((array) $matches->first(), CASE_UPPER));
+                if (!ExistingComponentService::canChangeRow($row, $request->user()->user_login, $request->user()->role)) {
+                    throw ValidationException::withMessages(['componentId' => 'รายการนี้ลบไม่ได้']);
+                }
+                $stage = 'procedure';
+                Log::info('raw-child.delete.procedure-started', $logContext + ['program' => 'PROJ1_2_DEL_COMP_BOM_SL1_M4']);
+                $service->callProcedure('PROJ1_2_DEL_COMP_BOM_SL1_M4', [
+                    'P_FG_BOM_ID' => $context['fgBomId'], 'P_SEMI_FG_LV2_BOM_ID' => $context['semiFgLv2BomId'],
+                    'P_SEMI_FG_LV1_BOM_ID' => $context['semiFgLv1BomId'], 'P_MASTER_MATERIAL_ID_M4' => $context['masterMaterialId'],
+                    'P_COMP_M4_MATERIAL_ID_M4' => $row['COMP_M4_MATERIAL_ID_M4'], 'P_STATUS_ROW' => $row['STATUS_ROW'],
+                    'P_USER_ROLE_DELETE' => $request->user()->role, 'P_USER_DELETE' => $request->user()->user_login,
+                ]);
+                $stage = 'commit';
+                return redirect($backUrl)->with('message', 'Deleted raw material component.')
+                    ->with('rawChildDeleteTrace', $traceId)->header('X-Raw-Child-Delete-Trace', $traceId);
+            });
+            Log::info('raw-child.delete.committed', $logContext + ['redirect' => $response->getTargetUrl()]);
+            return $response;
+        } catch (\Throwable $exception) {
+            Log::warning('raw-child.delete.failed', $logContext + [
+                'stage' => $stage, 'exception' => get_class($exception),
+                'procedureErrors' => $exception instanceof ValidationException ? $exception->errors() : null,
             ]);
-            return redirect($backUrl)->with('message', 'Deleted raw material component.');
-        });
+            if ($exception instanceof ValidationException && $request->attributes->has('rawChildReturnUrl')) {
+                return redirect($request->attributes->get('rawChildReturnUrl'))
+                    ->withErrors(['rawDelete' => implode(' ', \Illuminate\Support\Arr::flatten($exception->errors()))])
+                    ->withInput($request->only(['fgMaterialId', 'fgBomId', 'semiFgLv2BomId', 'semiFgLv1BomId', 'masterMaterialId', 'childId']))
+                    ->with('rawChildDeleteTrace', $traceId);
+            }
+            throw $exception;
+        }
     }
 }

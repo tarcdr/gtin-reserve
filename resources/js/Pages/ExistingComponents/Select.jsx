@@ -33,7 +33,7 @@ export default function SelectExistingComponent({ auth, scope, context, mode, se
   });
   const option = options.find((item) => item.value === data.componentId);
   const description = isView ? selected?.label || '' : option?.description || '';
-  const canDelete = context.canWrite && selected?.status === 'INS' && !['COM', 'ETS'].includes(selected?.idStatus) && (['fg', 'raw4'].includes(scope) ? canChangeComponent(selected, auth.user) : selected?.userCreate === auth.user.user_login);
+  const canDelete = context.canWrite && selected?.status === 'INS' && !['COM', 'ETS'].includes(selected?.idStatus) && (['fg', 'raw4', 'semi1', 'semi2'].includes(scope) ? canChangeComponent(selected, auth.user) : selected?.userCreate === auth.user.user_login);
 
   useEffect(() => {
     if (isView || step !== 2) return;

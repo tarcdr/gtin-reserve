@@ -8,7 +8,8 @@ import DangerButton from '@/Components/DangerButton';
 import { getAxiosErrorMessage } from '@/Utils/apiError';
 
 export default function RawMaterialExistingComponents({ data, embedded = false }) {
-  const user = usePage().props.auth.user;
+  const { auth, errors: serverErrors = {} } = usePage().props;
+  const user = auth.user;
   const [payload, setPayload] = useState(null);
   const [error, setError] = useState('');
   const context = {
@@ -30,6 +31,7 @@ export default function RawMaterialExistingComponents({ data, embedded = false }
   return <div className="space-y-6">
     <section aria-label="Raw Material Components" className={embedded ? 'space-y-5 rounded-lg border border-gray-200 p-4' : 'space-y-5 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6'}>
       <header><h3 className="text-base font-semibold text-gray-800">Raw Material Components</h3><p className="mt-1 text-xs font-normal text-gray-500">Materials used to build this component</p></header>
+    {serverErrors.rawDelete && <p role="alert" className="text-sm text-red-600">{serverErrors.rawDelete}</p>}
     <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><h4 className="text-sm font-semibold">From existing</h4><SuccessButton type="button" disabled={!payload?.context.canWrite} permission="B031" onClick={() => open()}>ADD MATERIAL ID</SuccessButton></div>
       {error ? <p role="alert" className="text-sm text-red-600">{error}</p> : !payload ? <p role="status" className="text-sm text-gray-500">Loading...</p> :

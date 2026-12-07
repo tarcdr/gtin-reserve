@@ -6,6 +6,8 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use Illuminate\Support\Facades\Redirect;
+use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use PDOException;
 use Throwable;
 
@@ -27,6 +29,20 @@ class Handler extends ExceptionHandler
      */
     public function register(): void
     {
+        $this->renderable(function (NotFoundHttpException $exception, Request $request) {
+            if (!$request->routeIs('raw-child.*', 'packmaterial.semi-fg-lv1-bom.new')) return null;
+            $frames = array_values(array_filter($exception->getTrace(), fn ($frame) => isset($frame['file']) && str_starts_with($frame['file'], app_path().DIRECTORY_SEPARATOR)));
+            Log::warning('raw-child.flow.not-found', [
+                'traceId' => $request->attributes->get('rawChildDeleteTrace')
+                    ?: ($request->hasSession() ? $request->session()->get('rawChildDeleteTrace') : null),
+                'route' => $request->route()?->getName(), 'method' => $request->method(),
+                'user' => $request->user()?->user_login,
+                'ids' => $request->only(['fgMaterialId', 'referentMaterialId', 'fgBomId', 'semiFgLv2BomId', 'semiFgLv1BomId', 'semiFgLvBomId', 'levelMaterialId', 'masterMaterialId', 'childId', 'componentId']),
+                'origin' => array_map(fn ($frame) => ['file' => str_replace(base_path().DIRECTORY_SEPARATOR, '', $frame['file']), 'line' => $frame['line'] ?? null], array_slice($frames, 0, 3)),
+            ]);
+            return null;
+        });
+
         $this->reportable(function (Throwable $e) {
             //
         });
@@ -42,6 +58,11 @@ class Handler extends ExceptionHandler
                 return response()->json([
                     'message' => $message,
                 ], 500);
+            }
+
+            if ($request->routeIs('raw-child.delete') && $request->attributes->has('rawChildReturnUrl')) {
+                return Redirect::to($request->attributes->get('rawChildReturnUrl'))
+                    ->with('error', $message)->with('rawChildDeleteTrace', $request->attributes->get('rawChildDeleteTrace'));
             }
 
             return Redirect::back()

@@ -315,14 +315,14 @@ export default function MaterialLevelForm({
     router.get(route(createComponentRoute), createPayload);
   };
 
-  const goExistingComponent = (item) => router.get(route('existing-components.index', { scope: levelKey === 'semiFgLv1' ? 'semi1' : 'semi2' }), {
+  const goExistingComponent = (item, actionMode = 'view') => router.get(route('existing-components.index', { scope: levelKey === 'semiFgLv1' ? 'semi1' : 'semi2' }), {
     fgMaterialId: data.fgMaterialId, fgBomId: data.fgBomId,
     ...(levelKey === 'semiFgLv1' ? { semiFgLv1BomId: data.levelBomId, semiFgLv2BomId: data.parentLevelBomId } : { semiFgLv2BomId: data.levelBomId }),
-    ...(item ? { mode: 'view', componentId: item.code, no: item.no } : {}),
+    ...(item ? { mode: actionMode, componentId: item.code, no: item.no } : {}),
   });
 
   const goComponentAction = (actionMode, item = {}) => {
-    if (item.sourceType === 'matid') { goExistingComponent(item); return; }
+    if (item.sourceType === 'matid') { goExistingComponent(item, actionMode === 'delete' ? 'delete' : 'view'); return; }
     if (levelKey === 'semiFgLv2') {
       router.get(route('packmaterial.semi-fg-lv2-bom.new'), buildSemiFgLv2ComponentPayload(actionMode, item));
       return;

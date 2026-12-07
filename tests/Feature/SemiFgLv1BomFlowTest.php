@@ -39,6 +39,7 @@ class SemiFgLv1BomFlowTest extends TestCase
         $this->insert('PROJ1_2_DML_SEMI_L2_ID', ['FG_BOM_ID' => 'BFG1', 'SEMI_FG_LV2_BOM_ID' => 'BL2', 'SEMI_FG_LV2_ID' => 'L2', 'STATUS_ROW' => 'INS']);
         $this->insert('PROJ1_2_COMP_SEMI_L1_V', ['CODE_SUB_CAT' => '4002', 'SUB_MATTYPE' => '0']);
         $this->app->instance(SemiFgLv1BomController::class, new class extends SemiFgLv1BomController {
+            public bool $deleteRow = true;
             public function __construct() { $this->uoms = [['code' => 'DAY']]; $this->packSubMattypesList = [['code' => '0']]; }
             protected function saveSemiFgLv1ComponentBom(array $data, ?string $userLogin = null, ?string $userRole = null): void
             {
@@ -49,7 +50,7 @@ class SemiFgLv1BomFlowTest extends TestCase
             }
             protected function deleteSemiFgLv1ComponentBom(array $data, ?string $userLogin = null, ?string $userRole = null): array
             {
-                DB::connection('oracle')->table('PROJ1_2_DML_SEMI_L1_COMP_M4')->where('SEMI_FG_LV1_BOM_ID', $data['semiFgLvBomId'])->where('MATERIAL_ID_M4', $data['componentId'])->delete();
+                if ($this->deleteRow) DB::connection('oracle')->table('PROJ1_2_DML_SEMI_L1_COMP_M4')->where('SEMI_FG_LV1_BOM_ID', $data['semiFgLvBomId'])->where('MATERIAL_ID_M4', $data['componentId'])->delete();
                 return [];
             }
         });
@@ -245,6 +246,14 @@ class SemiFgLv1BomFlowTest extends TestCase
         DB::connection('oracle')->table('PROJ1_2_DML_FG_MATTYPE_1')->update(['STATUS_ROW' => 'COM']);
         $this->get($this->detailUrl())->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('InputData.canEdit', false)->where('InputData.canDelete', false));
         $this->get($this->detailUrl('edit'))->assertForbidden();
+    }
+
+    public function test_component_delete_does_not_report_success_when_procedure_keeps_row(): void
+    {
+        $this->createComponent();
+        $this->app->make(SemiFgLv1BomController::class)->deleteRow = false;
+        $this->delete(route('packmaterial.semi-fg-lv1-bom.component.delete'), $this->input)->assertSessionHasErrors('delete');
+        $this->assertSame(1, DB::connection('oracle')->table('PROJ1_2_DML_SEMI_L1_COMP_M4')->count());
     }
 
 }

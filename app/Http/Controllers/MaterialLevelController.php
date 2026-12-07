@@ -231,7 +231,7 @@ class MaterialLevelController extends Controller
     $levelBomId = trim((string) $levelBomId);
 
     try {
-      $candidates = array_values(array_unique(array_filter([
+      $candidates = $levelBomId !== '' ? [$levelBomId] : array_values(array_unique(array_filter([
         $levelBomId,
         $fgBomId,
         $levelMaterialId,
@@ -973,7 +973,7 @@ class MaterialLevelController extends Controller
       $InputData['levelBomId'] ?? $request->get('levelBomId') ?? $semiFgLv2['bomId'] ?? null
     );
 
-    if (empty($components)) {
+    if (empty($components) && trim((string) ($InputData['levelBomId'] ?? '')) === '') {
       $components = $this->resolveComponents($request);
     }
 

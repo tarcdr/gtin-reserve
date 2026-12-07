@@ -71,7 +71,7 @@ class ExistingComponentController extends Controller
     {
         $input = $this->input($request, $scope);
         $context = $this->context($scope, $input);
-        $view = $request->validate(['mode' => ['nullable', in_array($scope, ['fg', 'raw4'], true) ? 'in:create,view,delete' : 'in:create,view']])['mode'] ?? 'create';
+        $view = $request->validate(['mode' => ['nullable', in_array($scope, ['fg', 'raw4', 'semi1', 'semi2'], true) ? 'in:create,view,delete' : 'in:create,view']])['mode'] ?? 'create';
         $selected = null;
         if (in_array($view, ['view', 'delete'], true)) {
             $selected = collect($this->rows($scope, $context))->first(fn ($row) => $row['no'] === ($input['no'] ?? '') && $row['code'] === ($input['componentId'] ?? ''));

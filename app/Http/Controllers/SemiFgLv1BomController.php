@@ -159,6 +159,9 @@ class SemiFgLv1BomController extends PackMaterialController
       $debug = $this->deleteSemiFgLv1ComponentBom(array_merge($request->validated(), $context, [
         'ownerLevel' => 'semiFgLv1', 'semiFgLvBomId' => $context['semiFgLv1BomId'],
       ]), $request->user()?->user_login, $request->user()?->role);
+      if ($this->component($context, trim((string) $request->componentId))) {
+        throw ValidationException::withMessages(['delete' => 'Procedure ยังไม่ได้ลบ Component นี้ กรุณาตรวจสอบรายการและเงื่อนไขในฐานข้อมูล']);
+      }
       return [$context, $debug];
     });
     return Redirect::route('material-levels.semi-fg-lv1.new', [

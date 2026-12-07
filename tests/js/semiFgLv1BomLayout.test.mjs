@@ -511,3 +511,19 @@ test('Raw New delete displays errors returned to its deletion form', () => {
         assert.match(html, /400200004/);
     } finally { delete globalThis.testRawDeleteErrors; }
 });
+
+
+test('ADMIN can delete Semi FG Existing components from either level while context is writable', () => {
+    for (const scope of ['semi1', 'semi2']) {
+        const props = {
+            auth: { user: { user_login: 'admin3', role: 'admin' } }, scope, mode: 'delete',
+            context: { canWrite: true, fgMaterialId: 'FG1', fgBomId: 'BFG1' },
+            selected: { no: '1', code: 'EXIST', status: 'INS', userCreate: 'other' }, backUrl: '/',
+        };
+        const html = renderToStaticMarkup(React.createElement(ExistingPage, props));
+        assert.match(html, /<button[^>]*>DELETE<\/button>/);
+        assert.doesNotMatch(html, /<button[^>]*disabled=""[^>]*>DELETE<\/button>/);
+        const locked = renderToStaticMarkup(React.createElement(ExistingPage, { ...props, context: { ...props.context, canWrite: false } }));
+        assert.match(locked, /<button[^>]*disabled=""[^>]*>DELETE<\/button>/);
+    }
+});

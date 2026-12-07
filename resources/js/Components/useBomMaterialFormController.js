@@ -16,7 +16,7 @@ export default function useBomMaterialFormController({
   isSemiFgOwner,
   defaultBackRoute,
 }) {
-  const { overviewFlow } = usePage().props;
+  const { overviewFlow, errors: serverErrors = {} } = usePage().props;
   InputData = { ...InputData, ...overviewFlow?.fields, overviewToken: overviewFlow?.token };
   const [isGeneratingComponentId, setIsGeneratingComponentId] = useState(false);
   const [productCategoryOptions, setProductCategoryOptions] = useState([]);
@@ -258,7 +258,7 @@ export default function useBomMaterialFormController({
 
   return {
     data,
-    errors,
+    errors: { ...serverErrors, ...errors },
     processing,
     isGeneratingComponentId,
     productCategoryOptions,

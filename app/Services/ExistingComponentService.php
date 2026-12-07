@@ -299,7 +299,7 @@ class ExistingComponentService
             // Existing FG delete procedures target NEW components only. Delete the selected existing link, not the master material.
             $query = $this->trimmed($this->scopedRows($scope, $context), 'NO', $input['no']);
             $query = $this->trimmed($query, $config['id'], $input['componentId']);
-            if ($scope !== 'fg' || strtolower(trim($role)) !== 'admin') {
+            if (!in_array($scope, ['fg', 'semi1', 'semi2'], true) || strtolower(trim($role)) !== 'admin') {
                 $query = $this->trimmed($query, 'USER_CREATE', $user);
             }
             $query = $this->trimmed($query, 'STATUS_ROW', 'INS');
