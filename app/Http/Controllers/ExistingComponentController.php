@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\ExistingComponentService;
 use App\Services\ExistingLevelService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 
 class ExistingComponentController extends Controller
@@ -46,6 +47,8 @@ class ExistingComponentController extends Controller
         return route('packmaterial.semi-fg-lv1-bom.new', [
             'actionMode' => 'view', 'levelMaterialId' => $context['levelMaterialId'],
             'referentMaterialId' => $context['fgMaterialId'], 'componentId' => $context['masterMaterialId'],
+            'fgMaterialId' => $context['fgMaterialId'], 'fgBomId' => $context['fgBomId'],
+            'semiFgLvBomId' => $context['semiFgLv1BomId'], 'semiFgLv2BomId' => $context['semiFgLv2BomId'],
         ]);
     }
 
@@ -68,7 +71,7 @@ class ExistingComponentController extends Controller
     {
         $input = $this->input($request, $scope);
         $context = $this->context($scope, $input);
-        $view = $request->validate(['mode' => ['nullable', $scope === 'raw4' ? 'in:create,view,delete' : 'in:create,view']])['mode'] ?? 'create';
+        $view = $request->validate(['mode' => ['nullable', in_array($scope, ['fg', 'raw4'], true) ? 'in:create,view,delete' : 'in:create,view']])['mode'] ?? 'create';
         $selected = null;
         if (in_array($view, ['view', 'delete'], true)) {
             $selected = collect($this->rows($scope, $context))->first(fn ($row) => $row['no'] === ($input['no'] ?? '') && $row['code'] === ($input['componentId'] ?? ''));
@@ -106,8 +109,12 @@ class ExistingComponentController extends Controller
     {
         $input = $this->input($request, $scope);
         $request->validate(['componentId' => ['required', 'string'], 'no' => ['required', 'string']]);
-        if ($this->isLevel($scope)) $this->levels->delete((int) substr($scope, -1), $input, (string) $request->user()->user_login, (string) $request->user()->role);
-        else $this->components->delete($scope, $input, (string) $request->user()->user_login, (string) $request->user()->role);
-        return redirect($this->back($scope, $this->context($scope, $input)))->with('message', 'Deleted existing component link.');
+        return DB::connection('oracle')->transaction(function () use ($request, $scope, $input) {
+            // Resolve the destination while the parent context is still available.
+            $backUrl = $this->back($scope, $this->context($scope, $input));
+            if ($this->isLevel($scope)) $this->levels->delete((int) substr($scope, -1), $input, (string) $request->user()->user_login, (string) $request->user()->role);
+            else $this->components->delete($scope, $input, (string) $request->user()->user_login, (string) $request->user()->role);
+            return redirect($backUrl)->with('message', 'Deleted existing component link.');
+        });
     }
 }

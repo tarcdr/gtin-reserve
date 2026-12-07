@@ -11,6 +11,21 @@ use Tests\TestCase;
 
 class ExistingComponentReturnTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['database.connections.oracle' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '']]);
+        \Illuminate\Support\Facades\DB::purge('oracle');
+        // These tests exercise return routes; permission rules have their own suite.
+        $permissions = [];
+        foreach (config('button_permissions.tables') as $buttons) {
+            $permissions += array_fill_keys(array_keys($buttons), true);
+        }
+        $service = $this->createMock(\App\Services\ButtonPermissionService::class);
+        $service->method('forUser')->willReturn($permissions);
+        $this->app->instance(\App\Services\ButtonPermissionService::class, $service);
+    }
+
     public static function scopes(): array { return [['semi1', 1], ['semi2', 2], ['fg', null], ['level1', null], ['level2', null]]; }
 
     #[DataProvider('scopes')]

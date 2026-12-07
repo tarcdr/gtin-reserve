@@ -13,18 +13,18 @@ export default function RawMaterialExistingComponents({ data, embedded = false }
   const [error, setError] = useState('');
   const context = {
     fgMaterialId: data.fgMaterialId, fgBomId: data.fgBomId,
-    semiFgLv1BomId: data.semiFgLvBomId, masterMaterialId: data.componentId,
+    semiFgLv2BomId: data.semiFgLv2BomId, semiFgLv1BomId: data.semiFgLvBomId, masterMaterialId: data.componentId,
   };
   useEffect(() => {
     const controller = new AbortController();
     setPayload(null); setError('');
     axios.get(route('existing-components.options', { scope: 'raw4' }), {
-      params: { fgMaterialId: data.fgMaterialId, fgBomId: data.fgBomId, semiFgLv1BomId: data.semiFgLvBomId, masterMaterialId: data.componentId },
+      params: { fgMaterialId: data.fgMaterialId, fgBomId: data.fgBomId, semiFgLv2BomId: data.semiFgLv2BomId, semiFgLv1BomId: data.semiFgLvBomId, masterMaterialId: data.componentId },
       signal: controller.signal,
     }).then(({ data: result }) => { if (!controller.signal.aborted) setPayload(result); })
       .catch((failure) => { if (!controller.signal.aborted) setError(getAxiosErrorMessage(failure, 'ยังไม่พร้อมใช้งาน กรุณาติดต่อผู้ดูแลระบบ')); });
     return () => controller.abort();
-  }, [data.fgMaterialId, data.fgBomId, data.semiFgLvBomId, data.componentId]);
+  }, [data.fgMaterialId, data.fgBomId, data.semiFgLv2BomId, data.semiFgLvBomId, data.componentId]);
   const openNew = (row, actionMode = 'create') => router.get(route('raw-child.form'), { ...context, actionMode, ...(row ? { childId: row.code } : {}) });
   const open = (row, mode = 'view') => router.get(route('existing-components.index', { scope: 'raw4' }), { ...context, ...(row ? { mode, no: row.no, componentId: row.code } : {}) });
   return <div className="space-y-6">

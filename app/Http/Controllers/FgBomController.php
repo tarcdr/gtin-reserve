@@ -7,6 +7,8 @@ use App\Http\Requests\PackMaterialDeleteRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Redirect;
+use Illuminate\Support\Facades\DB;
+use App\Services\ExistingComponentService;
 use Inertia\Response;
 
 class FgBomController extends PackMaterialController
@@ -41,9 +43,18 @@ class FgBomController extends PackMaterialController
 
   public function delete(PackMaterialDeleteRequest $request): RedirectResponse
   {
-    $debug = $this->deleteFgComponentBom(array_merge($request->validated(), [
-      'ownerLevel' => 'fg',
-    ]), $request->user()?->user_login, $request->user()?->role);
+    $debug = DB::connection('oracle')->transaction(function () use ($request) {
+      $service = app(ExistingComponentService::class);
+      $context = $service->context('fg', [
+        'fgMaterialId' => trim((string) ($request->fgMaterialId ?: $request->referentMaterialId ?: $request->backMaterialId ?: $request->materialId)),
+        'fgBomId' => trim((string) ($request->fgBomId ?: $request->bomId)),
+      ], true);
+      $service->requireWritable($context);
+
+      return $this->deleteFgComponentBom(array_merge($request->validated(), $context, [
+        'ownerLevel' => 'fg',
+      ]), $request->user()?->user_login, $request->user()?->role);
+    });
 
     return Redirect::route($request->get('backRoute', 'product.view'), [
       'materialId' => $request->get('backMaterialId')

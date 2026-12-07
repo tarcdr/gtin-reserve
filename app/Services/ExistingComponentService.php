@@ -299,7 +299,9 @@ class ExistingComponentService
             // Existing FG delete procedures target NEW components only. Delete the selected existing link, not the master material.
             $query = $this->trimmed($this->scopedRows($scope, $context), 'NO', $input['no']);
             $query = $this->trimmed($query, $config['id'], $input['componentId']);
-            $query = $this->trimmed($query, 'USER_CREATE', $user);
+            if ($scope !== 'fg' || strtolower(trim($role)) !== 'admin') {
+                $query = $this->trimmed($query, 'USER_CREATE', $user);
+            }
             $query = $this->trimmed($query, 'STATUS_ROW', 'INS');
             if ($query->delete() !== 1) {
                 throw ValidationException::withMessages(['componentId' => 'ไม่พบรายการที่ลบได้ หรือรายการนี้ไม่ได้สร้างโดยคุณ']);

@@ -14,6 +14,7 @@ class RawChildComponentController extends PackMaterialController
     {
         $input = $request->validate([
             'fgMaterialId' => ['required', 'string'], 'fgBomId' => ['required', 'string'],
+            'semiFgLv2BomId' => ['nullable', 'string'],
             'semiFgLv1BomId' => ['required', 'string'], 'masterMaterialId' => ['required', 'string'],
         ]);
         return app(ExistingComponentService::class)->context('raw4', $input);
@@ -26,7 +27,9 @@ class RawChildComponentController extends PackMaterialController
 
     private function back(array $context): string
     {
-        return route('packmaterial.semi-fg-lv1-bom.new', ['actionMode' => 'view', 'levelMaterialId' => $context['levelMaterialId'], 'referentMaterialId' => $context['fgMaterialId'], 'componentId' => $context['masterMaterialId']]);
+        return route('packmaterial.semi-fg-lv1-bom.new', ['actionMode' => 'view', 'levelMaterialId' => $context['levelMaterialId'], 'referentMaterialId' => $context['fgMaterialId'], 'componentId' => $context['masterMaterialId'],
+            'fgMaterialId' => $context['fgMaterialId'], 'fgBomId' => $context['fgBomId'],
+            'semiFgLvBomId' => $context['semiFgLv1BomId'], 'semiFgLv2BomId' => $context['semiFgLv2BomId']]);
     }
 
     public function form(Request $request)
@@ -99,9 +102,11 @@ class RawChildComponentController extends PackMaterialController
     public function remove(Request $request)
     {
         $request->validate(['childId' => ['required', 'string']]);
-        DB::connection('oracle')->transaction(function () use ($request) {
+        return DB::connection('oracle')->transaction(function () use ($request) {
             $context = $this->context($request); $service = app(ExistingComponentService::class);
-            $service->requireWritable($service->context('raw4', $context, true));
+            $context = $service->context('raw4', $context, true);
+            $service->requireWritable($context);
+            $backUrl = $this->back($context);
             $matches = $this->rows($context)->whereRaw('TRIM(COMP_M4_MATERIAL_ID_M4) = ?', [$request->childId])->lockForUpdate()->get();
             if ($matches->count() !== 1) throw ValidationException::withMessages(['componentId' => 'รายการนี้ลบไม่ได้']);
             $row = array_map(fn ($v) => is_string($v) ? trim($v) : $v, array_change_key_case((array) $matches->first(), CASE_UPPER));
@@ -114,7 +119,7 @@ class RawChildComponentController extends PackMaterialController
                 'P_COMP_M4_MATERIAL_ID_M4' => $row['COMP_M4_MATERIAL_ID_M4'], 'P_STATUS_ROW' => $row['STATUS_ROW'],
                 'P_USER_ROLE_DELETE' => $request->user()->role, 'P_USER_DELETE' => $request->user()->user_login,
             ]);
+            return redirect($backUrl)->with('message', 'Deleted raw material component.');
         });
-        return redirect($this->back($this->context($request)));
     }
 }

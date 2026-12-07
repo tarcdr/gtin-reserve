@@ -37,7 +37,7 @@ const result = await build({
                     export const useForm = initial => {
                         const [data] = React.useState(initial);
                         const transform = React.useRef(data => data);
-                        return { data, errors: {}, processing: false, setData() {}, setError() {}, clearErrors() {}, transform(callback) { transform.current = callback; }, patch(url, options) { globalThis.testFormRequests?.push({ url, data: transform.current(data), options }); } };
+                        return { data, errors: initial.childId ? globalThis.testRawDeleteErrors ?? {} : {}, processing: false, setData() {}, setError() {}, clearErrors() {}, transform(callback) { transform.current = callback; }, patch(url, options) { globalThis.testFormRequests?.push({ url, data: transform.current(data), options }); } };
                     };
                 ` : args.path === 'layout' ? `import React from 'react'; export default function Layout({ header, children, ...props }) { globalThis.testRenderedLayoutProps = props; globalThis.testRenderedHeader = header; return <main>{header}{children}</main>; }` : 'export default function Modal() { return null; }',
             }));
@@ -472,4 +472,42 @@ test('Raw Existing delete confirmation allows ADMIN across creators but locks co
         assert.match(renderDelete({ selected: { ...props.selected, status } }), /<button[^>]*disabled=""[^>]*>DELETE/);
     }
     assert.match(renderDelete({ context: { ...props.context, canWrite: false } }), /<button[^>]*disabled=""[^>]*>DELETE/);
+});
+
+
+test('FG component Delete remains enabled for ADMIN before FG Complete even with completed Semi FG', () => {
+    const previousRoute = globalThis.route;
+    globalThis.route = name => name;
+    try {
+        const renderProduct = fgStatus => renderToStaticMarkup(React.createElement(ProductPage, {
+            auth: { user: { user_login: 'admin3', role: 'admin' } }, InputData: {
+                materialId: 'FG', bomId: 'BFG', fgStatus, mattype: '1',
+                fgComponents: [{ no: '1', code: 'PACK1', label: 'Existing packaging', sourceType: 'matid', status: 'INS', userCreate: 'other' }],
+                semiFgLv2: { bomId: 'BL2', statusRow: 'COM' }, semiFgLv1: { bomId: 'BL1', statusRow: 'COM' },
+            },
+        })).split('aria-label="FG Components"')[1].split('</section>')[0];
+        assert.doesNotMatch(renderProduct('INS'), /<button[^>]*disabled=""[^>]*>DELETE<\/button>/);
+        assert.match(renderProduct('INS'), /<button[^>]*>DELETE<\/button>/);
+        for (const status of ['COM', 'ETS']) assert.match(renderProduct(status), /<button[^>]*disabled=""[^>]*>DELETE<\/button>/);
+        const html = renderToStaticMarkup(React.createElement(ExistingPage, {
+            auth: { user: { user_login: 'admin3', role: 'admin' } }, scope: 'fg', mode: 'view',
+            context: { canWrite: true, fgMaterialId: 'FG', fgBomId: 'BFG' },
+            selected: { no: '1', code: 'PACK1', status: 'INS', userCreate: 'other' }, backUrl: '/',
+        }));
+        assert.doesNotMatch(html, /<button[^>]*disabled=""[^>]*>DELETE<\/button>/);
+    } finally { globalThis.route = previousRoute; }
+});
+
+
+test('Raw New delete displays errors returned to its deletion form', () => {
+    globalThis.testRawDeleteErrors = { componentId: 'DELETE-FAILED <details>' };
+    try {
+        const html = renderToStaticMarkup(React.createElement(RawPage, {
+            auth: { user: { user_login: 'tester' } },
+            InputData: { ...input, actionMode: 'delete', semiFgLv1BomId: 'BL1', masterMaterialId: 'MASTER4' },
+            subMattypes: [{ code: '0' }], uoms: [{ code: 'DAY' }], backUrl: '/',
+        }));
+        assert.match(html, /DELETE-FAILED &lt;details&gt;/);
+        assert.match(html, /400200004/);
+    } finally { delete globalThis.testRawDeleteErrors; }
 });

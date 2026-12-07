@@ -1,3 +1,4 @@
+import { canChangeComponent } from '@/Utils/canChangeComponent';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import InputError from '@/Components/InputError';
@@ -115,7 +116,7 @@ export default function ProductDetail({ auth, InputData, isDisabled = true, isEd
   const goToPackMaterialAction = (actionMode, item) => {
     if (item?.sourceType === 'matid') {
       router.get(route('existing-components.index', { scope: 'fg' }), {
-        fgMaterialId: data.materialId, fgBomId: data.bomId, mode: 'view', no: item.no, componentId: item.code,
+        fgMaterialId: data.materialId, fgBomId: data.bomId, mode: actionMode === 'delete' ? 'delete' : 'view', no: item.no, componentId: item.code,
       });
       return;
     }
@@ -325,7 +326,7 @@ export default function ProductDetail({ auth, InputData, isDisabled = true, isEd
     (hasSemiFgLv2BomId && isSemiFgLv2Complete && !hasSemiFgLv1BomId) ||
     (hasSemiFgLv2BomId && isSemiFgLv2Complete && hasSemiFgLv1BomId && isSemiFgLv1Complete);
   const isFgCompleteDisabled = normalizedFgStatus === 'COM' || !canCompleteBySemiFgStatus;
-  const isCompleted = normalizedFgStatus === 'COM';
+  const isCompleted = ['COM', 'ETS'].includes(normalizedFgStatus);
 
   useEffect(() => {
     if (!isDisabled || isEditMode) {
@@ -653,7 +654,7 @@ export default function ProductDetail({ auth, InputData, isDisabled = true, isEd
                                       ) : (
                                         <SecondaryButton permission={item.sourceType === "matid" ? "B012" : "B014"} type="button" onClick={() => goToPackMaterialAction('view', item)}>VIEW</SecondaryButton>
                                       )}
-                                      <DangerButton permission={item.sourceType === "matid" ? "B013" : "B015"} type="button" onClick={() => goToPackMaterialAction('delete', item)} disabled={isCompleted || (item.sourceType === 'matid' && (item.status !== 'INS' || item.userCreate !== auth.user.user_login))}>DELETE</DangerButton>
+                                      <DangerButton permission={item.sourceType === "matid" ? "B013" : "B015"} type="button" onClick={() => goToPackMaterialAction('delete', item)} disabled={isCompleted || (item.sourceType === 'matid' && (!canChangeComponent(item, auth.user)))}>DELETE</DangerButton>
                                     </div>
                                   </td>
                                 </tr>

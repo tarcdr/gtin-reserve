@@ -62,6 +62,13 @@ class ExistingComponentsTest extends TestCase
         $this->insert('PROJ1_2_COMP_M4_MAT_ID_M4_LS', ['M4_COMP_M4_ID' => 'RAW4', 'M4_COMP_M4_DESC' => 'Raw description']);
         $this->service = new class extends ExistingComponentService {
             public array $calls = [];
+            public bool $contextUnavailableAfterDelete = false;
+            public bool $procedureError = false;
+            public function context(string $scope, array $input, bool $lock = false): array
+            {
+                if ($this->contextUnavailableAfterDelete && collect($this->calls)->contains(fn ($call) => str_starts_with($call[0], 'PROJ1_2_DEL_'))) abort(404);
+                return parent::context($scope, $input, $lock);
+            }
             protected function execute(string $procedure, array $bindings): void
             {
                 $this->calls[] = [$procedure, $bindings];
@@ -75,6 +82,9 @@ class ExistingComponentsTest extends TestCase
                     DB::connection('oracle')->table('PROJ1_2_DML_SEMI_L1_M4_COMP_M4')
                         ->where('SEMI_FG_LV1_BOM_ID', $bindings['P_SEMI_FG_LV1_BOM_ID'])->where('MASTER_MATERIAL_ID_M4', $bindings['P_MASTER_MATERIAL_ID_M4'])
                         ->where('COMP_M4_MATERIAL_ID_M4', $bindings['P_COMP_M4_MATERIAL_ID_M4'])->delete();
+                }
+                if ($this->procedureError && str_starts_with($procedure, 'PROJ1_2_DEL_')) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['componentId' => 'DELETE-FAILED']);
                 }
                 // Simulate only the known database procedure insert; never contact Oracle in these tests.
                 if ($procedure === 'PROJ1_2_SAVE_COMP_BOMFG_ID') {
@@ -295,6 +305,113 @@ class ExistingComponentsTest extends TestCase
         $this->delete(route('existing-components.delete', ['scope' => 'raw4']), $this->rawInput + ['no' => '1'])->assertForbidden();
         $this->delete(route('raw-child.delete'), $this->rawInput + ['childId' => 'CHILD'])->assertForbidden();
         $this->assertSame([], $this->service->calls);
+    }
+
+    public function test_admin_can_delete_other_creators_fg_link_until_fg_is_complete(): void
+    {
+        $this->insert('PROJ1_2_DML_FG_COMP_MAT_ID', ['NO' => '1', 'FG_BOM_ID' => 'BFG1', 'COMPONENT_MAT_ID' => 'PACK1', 'STATUS_ROW' => 'INS', 'USER_CREATE' => 'other']);
+        $this->actingAs(new User(['user_login' => 'admin3', 'role' => 'admin', 'is_active' => true]));
+        DB::table('proj1_2_role_privis_button_npd')->where('button_code', 'B012')->update(['can_admin' => 'N']);
+        $this->get(route('existing-components.index', ['scope' => 'fg', 'mode' => 'delete', 'no' => '1'] + $this->fgInput))->assertOk();
+        // Completed descendants must not close the FG-level component link.
+        DB::connection('oracle')->table('PROJ1_2_DML_SEMI_L1_BOM')->update(['STATUS_ROW' => 'COM']);
+        DB::connection('oracle')->table('PROJ1_2_DML_SEMI_L2_BOM')->update(['STATUS_ROW' => 'COM']);
+        $this->assertTrue($this->service->context('fg', $this->fgInput)['canWrite']);
+        $url = route('existing-components.delete', ['scope' => 'fg']);
+        foreach (['COM', 'ETS'] as $status) {
+            DB::connection('oracle')->table('PROJ1_2_DML_FG_MATTYPE_1')->update(['STATUS_ROW' => $status]);
+            $this->delete($url, $this->fgInput + ['no' => '1'])->assertSessionHasErrors('componentId');
+            $this->assertSame(1, DB::connection('oracle')->table('PROJ1_2_DML_FG_COMP_MAT_ID')->count());
+        }
+        DB::connection('oracle')->table('PROJ1_2_DML_FG_MATTYPE_1')->update(['STATUS_ROW' => 'INS']);
+        $this->delete($url, $this->fgInput + ['no' => '1'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(0, DB::connection('oracle')->table('PROJ1_2_DML_FG_COMP_MAT_ID')->count());
+    }
+
+    public function test_both_raw_deletes_return_to_the_exact_parent_detail_without_404(): void
+    {
+        $this->app->instance(\App\Http\Controllers\RawChildComponentController::class, new class extends \App\Http\Controllers\RawChildComponentController { public function __construct() {} });
+        $this->app->instance(\App\Http\Controllers\SemiFgLv1BomController::class, new class extends \App\Http\Controllers\SemiFgLv1BomController { public function __construct() { $this->uoms = []; $this->packSubMattypesList = []; } });
+        DB::connection('oracle')->getSchemaBuilder()->create('PROJ1_2_COMP_SEMI_L1_V', function (Blueprint $table) {
+            $table->string('CODE_SUB_CAT')->nullable(); $table->string('SUB_MATTYPE')->nullable();
+        });
+        $this->insert('PROJ1_2_DML_SEMI_L1_M4_COMP_ID', ['NO' => '1', 'FG_BOM_ID' => 'BFG1', 'SEMI_FG_LV2_BOM_ID' => 'BL2', 'SEMI_FG_LV1_BOM_ID' => 'BL1', 'MASTER_MATERIAL_ID_M4' => 'MASTER4', 'STORE_MATERIAL_ID_M4' => 'RAW4', 'STATUS_ROW' => 'INS', 'USER_CREATE' => 'tester']);
+        $this->get(route('existing-components.index', ['scope' => 'raw4', 'mode' => 'delete', 'no' => '1'] + $this->rawInput))->assertOk();
+        $response = $this->delete(route('existing-components.delete', ['scope' => 'raw4']), $this->rawInput + ['no' => '1']);
+        $response->assertRedirect()->assertSessionHasNoErrors();
+        parse_str(parse_url($response->headers->get('Location'), PHP_URL_QUERY), $parameters);
+        $this->assertSame(['BFG1', 'BL2', 'BL1', 'MASTER4'], array_map(fn ($key) => $parameters[$key], ['fgBomId', 'semiFgLv2BomId', 'semiFgLvBomId', 'componentId']));
+        $this->get($response->headers->get('Location'))->assertOk();
+        $this->insert('PROJ1_2_DML_SEMI_L1_M4_COMP_M4', ['SEMI_FG_LV1_BOM_ID' => 'BL1', 'MASTER_MATERIAL_ID_M4' => 'MASTER4', 'COMP_M4_MATERIAL_ID_M4' => 'CHILD', 'STATUS_ROW' => 'INS', 'USER_CREATE' => 'tester']);
+        $response = $this->delete(route('raw-child.delete'), $this->rawInput + ['childId' => 'CHILD', 'semiFgLv2BomId' => 'BL2']);
+        $response->assertRedirect()->assertSessionHasNoErrors();
+        parse_str(parse_url($response->headers->get('Location'), PHP_URL_QUERY), $parameters);
+        $this->assertSame(['BFG1', 'BL2', 'BL1', 'MASTER4'], array_map(fn ($key) => $parameters[$key], ['fgBomId', 'semiFgLv2BomId', 'semiFgLvBomId', 'componentId']));
+        $this->get($response->headers->get('Location'))->assertOk();
+    }
+
+    public static function rawDeleteCases(): array { return [[false], [true]]; }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('rawDeleteCases')]
+    public function test_raw_success_does_not_lookup_context_after_delete(bool $isNew): void
+    {
+        [$url, $input, $table] = $this->prepareRawDelete($isNew);
+        $this->service->contextUnavailableAfterDelete = true;
+        $this->delete($url, $input)->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(0, DB::connection('oracle')->table($table)->count());
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('rawDeleteCases')]
+    public function test_raw_procedure_error_rolls_back_deletion_and_preserves_selection(bool $isNew): void
+    {
+        [$url, $input, $table] = $this->prepareRawDelete($isNew);
+        $this->service->procedureError = true;
+        $form = '/raw-delete-confirmation';
+        $this->from($form)->delete($url, $input)->assertRedirect($form)
+            ->assertSessionHasErrors(['componentId' => 'DELETE-FAILED'])->assertSessionHasInput('masterMaterialId', 'MASTER4');
+        $this->assertSame(1, DB::connection('oracle')->table($table)->count());
+    }
+
+    private function prepareRawDelete(bool $isNew): array
+    {
+        $this->app->instance(\App\Http\Controllers\RawChildComponentController::class, new class extends \App\Http\Controllers\RawChildComponentController { public function __construct() {} });
+        if ($isNew) {
+            $table = 'PROJ1_2_DML_SEMI_L1_M4_COMP_M4';
+            $this->insert($table, ['SEMI_FG_LV1_BOM_ID' => 'BL1', 'MASTER_MATERIAL_ID_M4' => 'MASTER4', 'COMP_M4_MATERIAL_ID_M4' => 'CHILD', 'STATUS_ROW' => 'INS', 'USER_CREATE' => 'tester']);
+            return [route('raw-child.delete'), $this->rawInput + ['childId' => 'CHILD'], $table];
+        }
+        $table = 'PROJ1_2_DML_SEMI_L1_M4_COMP_ID';
+        $this->insert($table, ['NO' => '1', 'FG_BOM_ID' => 'BFG1', 'SEMI_FG_LV2_BOM_ID' => 'BL2', 'SEMI_FG_LV1_BOM_ID' => 'BL1', 'MASTER_MATERIAL_ID_M4' => 'MASTER4', 'STORE_MATERIAL_ID_M4' => 'RAW4', 'STATUS_ROW' => 'INS', 'USER_CREATE' => 'tester']);
+        return [route('existing-components.delete', ['scope' => 'raw4']), $this->rawInput + ['no' => '1'], $table];
+    }
+
+    public function test_fg_new_delete_checks_live_fg_status_before_calling_procedure(): void
+    {
+        $controller = new class extends \App\Http\Controllers\FgBomController {
+            public array $deletions = [];
+            public function __construct() {}
+            protected function deleteFgComponentBom(array $data, ?string $userLogin = null, ?string $userRole = null): array
+            {
+                $this->deletions[] = $data;
+                return [];
+            }
+        };
+        $this->app->instance(\App\Http\Controllers\FgBomController::class, $controller);
+        $this->actingAs(new User(['user_login' => 'admin3', 'role' => 'admin', 'is_active' => true]));
+        $input = ['fgMaterialId' => 'FG1', 'fgBomId' => 'BFG1', 'componentId' => 'NEW5', 'backMaterialId' => 'FG1'];
+        $url = route('packmaterial.fg-bom.delete');
+        foreach (['COM', 'ETS'] as $status) {
+            DB::connection('oracle')->table('PROJ1_2_DML_FG_MATTYPE_1')->update(['STATUS_ROW' => $status]);
+            $this->delete($url, $input)->assertSessionHasErrors('componentId');
+        }
+        $this->assertSame([], $controller->deletions);
+        DB::connection('oracle')->table('PROJ1_2_DML_FG_MATTYPE_1')->update(['STATUS_ROW' => 'INS']);
+        DB::connection('oracle')->table('PROJ1_2_DML_SEMI_L2_BOM')->update(['STATUS_ROW' => 'COM']);
+        DB::connection('oracle')->table('PROJ1_2_DML_SEMI_L1_BOM')->update(['STATUS_ROW' => 'COM']);
+        $this->delete($url, array_replace($input, ['fgBomId' => 'FOREIGN']))->assertNotFound();
+        $this->delete($url, $input)->assertRedirect(route('product.view', ['materialId' => 'FG1']))->assertSessionHasNoErrors();
+        $this->assertCount(1, $controller->deletions);
+        $this->assertSame('BFG1', $controller->deletions[0]['fgBomId']);
     }
 
 }
