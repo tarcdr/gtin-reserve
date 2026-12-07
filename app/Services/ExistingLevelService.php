@@ -103,7 +103,8 @@ class ExistingLevelService
             $this->components->requireWritable($context);
             $link = $this->parents->level($level, $context['fgBomId'], $input['componentId'], true, true, $level === 1 ? $context['semiFgLv2BomId'] : null);
             abort_unless($link && $link['no'] === $input['no'], 404);
-            if ($link['userCreate'] !== $user || $link['statusRow'] !== 'INS' || in_array($link['idStatus'], ['COM', 'ETS'], true) || ($level === 1 && $link['semiFgLv2BomId'] !== $context['semiFgLv2BomId'])) throw ValidationException::withMessages(['componentId' => 'รายการนี้ลบไม่ได้']);
+            // Level 2 deletion is authorized by B016 in the route middleware.
+            if (($level === 1 && $link['userCreate'] !== $user) || $link['statusRow'] !== 'INS' || in_array($link['idStatus'], ['COM', 'ETS'], true) || ($level === 1 && $link['semiFgLv2BomId'] !== $context['semiFgLv2BomId'])) throw ValidationException::withMessages(['componentId' => 'รายการนี้ลบไม่ได้']);
             $db = DB::connection('oracle');
             $children = $level === 2 ? ['PROJ1_2_DML_SEMI_L1_BOM', 'PROJ1_2_DML_SEMI_L1_BOM_EXIST', 'PROJ1_2_DML_SEMI_L2_COMP_M5', 'PROJ1_2_DML_SEMI_L2_COMP_MATID'] : ['PROJ1_2_DML_SEMI_L1_COMP_ID'];
             foreach ($children as $table) {
