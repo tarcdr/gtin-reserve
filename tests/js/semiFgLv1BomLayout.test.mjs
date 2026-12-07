@@ -529,7 +529,7 @@ test('ADMIN can delete Semi FG Existing components from either level while conte
 });
 
 
-test('FG page displays level delete server errors and explains the LV2 dependency lock', () => {
+test('FG page sends delete errors to the shared modal without inline duplicates and explains the LV2 dependency lock', () => {
     const previousRoute = globalThis.route;
     globalThis.route = name => name;
     globalThis.testPageErrors = { delete: 'Procedure returned P_CNT_ROW = 0' };
@@ -540,7 +540,8 @@ test('FG page displays level delete server errors and explains the LV2 dependenc
             semiFgLv1: { bomId: 'BL1', id: 'L1', statusRow: 'INS' },
         } };
         const html = renderToStaticMarkup(React.createElement(ProductPage, props));
-        assert.match(html, /role="alert"[^>]*>Procedure returned P_CNT_ROW = 0/);
+        assert.equal(globalThis.testRenderedLayoutProps.errorMessage, 'Procedure returned P_CNT_ROW = 0');
+        assert.doesNotMatch(html, /Procedure returned P_CNT_ROW = 0/);
         assert.match(html, /id="lv2-delete-dependency"/);
         assert.match(html, /<button[^>]*disabled=""[^>]*>\s*DELETE SEMI FG LV2/);
         const unlocked = renderToStaticMarkup(React.createElement(ProductPage, { ...props, InputData: { ...props.InputData, semiFgLv1: null } }));

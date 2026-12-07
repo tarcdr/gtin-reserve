@@ -45,7 +45,7 @@ function UserAvatar({ user }) {
     );
 }
 
-export default function Authenticated({ user, header, pageIdentity = null, onExportTabAccessChange, showDatabaseErrorModal = true, children }) {
+export default function Authenticated({ user, header, pageIdentity = null, onExportTabAccessChange, showDatabaseErrorModal = true, errorMessage = '', children }) {
     const [showingNavigationDropdown, setShowingNavigationDropdown] = useState(false);
     const [databaseError, setDatabaseError] = useState('');
     const { flash, overviewFlow, errors, features, auth } = usePage().props;
@@ -79,11 +79,11 @@ export default function Authenticated({ user, header, pageIdentity = null, onExp
     const roleLabel = user?.role ? user.role.toUpperCase() : 'USER';
 
     useEffect(() => {
-        const nextError = flash?.error || '';
+        const nextError = errorMessage || flash?.error || '';
         if (nextError) {
             setDatabaseError(nextError);
         }
-    }, [flash?.error]);
+    }, [flash, errorMessage, errors]);
 
     return (
         <ButtonPermissionContext.Provider value={buttonPermissions}>

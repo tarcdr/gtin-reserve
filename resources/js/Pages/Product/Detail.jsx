@@ -389,6 +389,7 @@ export default function ProductDetail({ auth, InputData, isDisabled = true, isEd
   return (
     <AuthenticatedLayout
       user={auth.user}
+      errorMessage={levelDeleteError}
       header={<h2 className="font-semibold text-xl text-gray-800 leading-tight">FG Material - Product Detail</h2>}
       pageIdentity={{
         pageId: '4E',
@@ -821,7 +822,6 @@ export default function ProductDetail({ auth, InputData, isDisabled = true, isEd
                   <SuccessButton permission="B001" disabled={processing}>Save FG</SuccessButton>
                 )}
               </div>
-              {levelDeleteError && <p role="alert" className="text-center text-sm text-red-600">{levelDeleteError}</p>}
             </form>
           </div>
         </div>
