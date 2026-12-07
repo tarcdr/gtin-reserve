@@ -281,6 +281,8 @@ class PackMaterialController extends Controller
   {
     $userLogin = $userLogin ?: 'system';
     $userRole = $userRole ?: 'GTIN';
+    $bomFgId = trim((string) ($data['fgBomId'] ?? ''));
+    $bomSemiLv2Id = trim((string) ($data['semiFgLv2BomId'] ?? ''));
     // The parent BOM lives in backMaterialId when creating/editing a component.
     // levelMaterialId may be overwritten with the generated child component id.
     $bomSemiLv1Id = trim((string) (
@@ -315,7 +317,9 @@ class PackMaterialController extends Controller
 
     $pdo = DB::connection('oracle')->getPdo();
     $error = null;
-    $stmt = $pdo->prepare('BEGIN proj1_2_save_comp_bom_semi_l1(:P_BOM_SEMI_LV1_ID, :P_MATTYPE, :P_SUBMATTYPE, :P_PRODUCT_CAT, :P_PROD_SUB_CAT, :P_SITE, :P_COMPONENT_ID, :P_SEARCH_DESC, :P_COMP_DESC_EN, :P_COMP_DESC_TH, :P_UOM, :P_USER_ROLE, :P_USER, :P_ERROR); END;');
+    $stmt = $pdo->prepare('BEGIN proj1_2_save_comp_bom_semi_l1(:P_BOM_FG_ID, :P_BOM_SEMI_LV2_ID, :P_BOM_SEMI_LV1_ID, :P_MATTYPE, :P_SUBMATTYPE, :P_PRODUCT_CAT, :P_PROD_SUB_CAT, :P_SITE, :P_COMPONENT_ID, :P_SEARCH_DESC, :P_COMP_DESC_EN, :P_COMP_DESC_TH, :P_UOM, :P_USER_ROLE, :P_USER, :P_ERROR); END;');
+    $stmt->bindValue(':P_BOM_FG_ID', $bomFgId, PDO::PARAM_STR);
+    $stmt->bindValue(':P_BOM_SEMI_LV2_ID', $bomSemiLv2Id, PDO::PARAM_STR);
     $stmt->bindValue(':P_BOM_SEMI_LV1_ID', $bomSemiLv1Id, PDO::PARAM_STR);
     $stmt->bindValue(':P_MATTYPE', $mattype, PDO::PARAM_STR);
     $stmt->bindValue(':P_SUBMATTYPE', $subMattype, PDO::PARAM_STR);
