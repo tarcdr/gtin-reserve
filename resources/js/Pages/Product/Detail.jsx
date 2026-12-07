@@ -195,6 +195,11 @@ export default function ProductDetail({ auth, InputData, isDisabled = true, isEd
     setDeleteTarget(null);
   };
 
+  const showDeleteError = (message) => {
+    setDeleteError(message);
+    closeDeleteModal();
+  };
+
   const confirmDelete = () => {
     if (!deleteTarget || isDeleting) {
       return;
@@ -222,7 +227,7 @@ export default function ProductDetail({ auth, InputData, isDisabled = true, isEd
         },
         preserveScroll: true,
         preserveState: 'errors',
-        onError: (nextErrors) => setDeleteError(nextErrors.delete || nextErrors.componentId || nextErrors.semiFgLvBomId || 'Unable to delete Semi FG Level 2.'),
+        onError: (nextErrors) => showDeleteError(nextErrors.delete || nextErrors.componentId || nextErrors.semiFgLvBomId || 'Unable to delete Semi FG Level 2.'),
         onSuccess: closeDeleteModal,
         onFinish: () => {
           setIsDeleting(false);
@@ -251,7 +256,7 @@ export default function ProductDetail({ auth, InputData, isDisabled = true, isEd
         },
         preserveScroll: true,
         preserveState: 'errors',
-        onError: (nextErrors) => setDeleteError(nextErrors.delete || nextErrors.componentId || nextErrors.semiFgLvBomId || 'Unable to delete Semi FG Level 1.'),
+        onError: (nextErrors) => showDeleteError(nextErrors.delete || nextErrors.componentId || nextErrors.semiFgLvBomId || 'Unable to delete Semi FG Level 1.'),
         onSuccess: closeDeleteModal,
         onFinish: () => {
           setIsDeleting(false);
@@ -272,7 +277,7 @@ export default function ProductDetail({ auth, InputData, isDisabled = true, isEd
       },
       preserveScroll: true,
       preserveState: 'errors',
-      onError: (nextErrors) => setDeleteError(nextErrors.delete || nextErrors.materialId || nextErrors.bomId || 'Unable to delete FG Material.'),
+      onError: (nextErrors) => showDeleteError(nextErrors.delete || nextErrors.materialId || nextErrors.bomId || 'Unable to delete FG Material.'),
       onSuccess: closeDeleteModal,
       onFinish: () => {
         setIsDeleting(false);
@@ -828,7 +833,6 @@ export default function ProductDetail({ auth, InputData, isDisabled = true, isEd
           <p className="text-sm text-gray-600">
             Are you sure you want to delete {deleteTarget?.item?.bomId || deleteTarget?.item?.id || deleteTarget?.item?.materialId || data.materialId || 'this item'}?
           </p>
-          <InputError className="mt-2" message={levelDeleteError} />
           <div className="flex justify-end gap-3">
             <SecondaryButton type="button" onClick={closeDeleteModal} disabled={processing || isDeleting}>
               Cancel
