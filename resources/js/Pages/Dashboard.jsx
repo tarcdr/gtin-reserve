@@ -76,7 +76,7 @@ function MessageBlock({ children, label, variant = 'information' }) {
     );
 }
 
-export default function Dashboard({ auth, message = '', messageProj12 = '', summaryHead = [], summaryRows = [] }) {
+export default function Dashboard({ auth, message = '', messageProj12 = '', summaryHead = [], summaryRows = [], startupError = null }) {
     const summaryHeadMap = summaryHead.reduce((acc, item) => {
         acc[item.no] = item.head_label;
         return acc;
@@ -93,6 +93,7 @@ export default function Dashboard({ auth, message = '', messageProj12 = '', summ
             <Head title="Dashboard" />
 
             <div className="py-12 space-y-8">
+                {startupError && <div role="alert" className="mx-auto max-w-7xl rounded-lg border border-red-200 bg-red-50 p-4 text-red-800">{startupError}</div>}
                 <div className="max-w-7xl mx-auto sm:px-6 lg:px-8">
                     <div className="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                         <div className="px-4 pb-5 pt-8 sm:px-8 sm:pb-8 sm:pt-10">

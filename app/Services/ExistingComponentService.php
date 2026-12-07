@@ -258,7 +258,7 @@ class ExistingComponentService
         $statement->bindParam(':P_ERROR', $error, PDO::PARAM_STR | PDO::PARAM_INPUT_OUTPUT, 4000);
         $statement->execute();
         if (trim((string) $error) !== '') {
-            throw ValidationException::withMessages(['componentId' => 'บันทึกไม่สำเร็จ: '.trim($error)]);
+            throw ValidationException::withMessages(['componentId' => 'ดำเนินการไม่สำเร็จ: '.trim($error)]);
         }
     }
 
@@ -269,6 +269,12 @@ class ExistingComponentService
         }
     }
 
+    public static function canChangeRow(array $row, string $user, string $role): bool
+    {
+        return trim((string) ($row['STATUS_ROW'] ?? '')) === 'INS'
+            && (strtolower(trim($role)) === 'admin' || trim((string) ($row['USER_CREATE'] ?? '')) === trim($user));
+    }
+
     public function delete(string $scope, array $input, string $user, string $role): void
     {
         $this->requireReady($scope);
@@ -276,6 +282,20 @@ class ExistingComponentService
             $context = $this->context($scope, $input, true);
             $this->requireWritable($context);
             $config = $this->config($scope);
+            if ($scope === 'raw4') {
+                $query = $this->trimmed($this->scopedRows($scope, $context), 'NO', $input['no']);
+                $row = $this->row($this->trimmed($query, $config['id'], $input['componentId']), true);
+                if (!self::canChangeRow($row, $user, $role)) {
+                    throw ValidationException::withMessages(['componentId' => 'รายการนี้ลบไม่ได้']);
+                }
+                $this->execute('PROJ1_2_DEL_COMP_BOM_SL1_M4ID', [
+                    'P_STORE_MATERIAL_ID_M4' => $row['STORE_MATERIAL_ID_M4'],
+                    'P_FG_BOM_ID' => $context['fgBomId'], 'P_SEMI_FG_LV2_BOM_ID' => $context['semiFgLv2BomId'],
+                    'P_SEMI_FG_LV1_BOM_ID' => $context['semiFgLv1BomId'], 'P_MASTER_MATERIAL_ID_M4' => $context['masterMaterialId'],
+                    'P_STATUS_ROW' => $row['STATUS_ROW'], 'P_USER_ROLE' => $role, 'P_USER_CREATE' => $user,
+                ]);
+                return;
+            }
             // Existing FG delete procedures target NEW components only. Delete the selected existing link, not the master material.
             $query = $this->trimmed($this->scopedRows($scope, $context), 'NO', $input['no']);
             $query = $this->trimmed($query, $config['id'], $input['componentId']);

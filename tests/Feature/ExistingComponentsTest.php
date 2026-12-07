@@ -65,6 +65,17 @@ class ExistingComponentsTest extends TestCase
             protected function execute(string $procedure, array $bindings): void
             {
                 $this->calls[] = [$procedure, $bindings];
+                if ($procedure === 'PROJ1_2_DEL_COMP_BOM_SL1_M4ID') {
+                    DB::connection('oracle')->table('PROJ1_2_DML_SEMI_L1_M4_COMP_ID')
+                        ->where('FG_BOM_ID', $bindings['P_FG_BOM_ID'])->where('SEMI_FG_LV2_BOM_ID', $bindings['P_SEMI_FG_LV2_BOM_ID'])
+                        ->where('SEMI_FG_LV1_BOM_ID', $bindings['P_SEMI_FG_LV1_BOM_ID'])->where('MASTER_MATERIAL_ID_M4', $bindings['P_MASTER_MATERIAL_ID_M4'])
+                        ->where('STORE_MATERIAL_ID_M4', $bindings['P_STORE_MATERIAL_ID_M4'])->delete();
+                }
+                if ($procedure === 'PROJ1_2_DEL_COMP_BOM_SL1_M4') {
+                    DB::connection('oracle')->table('PROJ1_2_DML_SEMI_L1_M4_COMP_M4')
+                        ->where('SEMI_FG_LV1_BOM_ID', $bindings['P_SEMI_FG_LV1_BOM_ID'])->where('MASTER_MATERIAL_ID_M4', $bindings['P_MASTER_MATERIAL_ID_M4'])
+                        ->where('COMP_M4_MATERIAL_ID_M4', $bindings['P_COMP_M4_MATERIAL_ID_M4'])->delete();
+                }
                 // Simulate only the known database procedure insert; never contact Oracle in these tests.
                 if ($procedure === 'PROJ1_2_SAVE_COMP_BOMFG_ID') {
                     DB::connection('oracle')->table('PROJ1_2_DML_FG_COMP_MAT_ID')->insert([
@@ -234,4 +245,56 @@ class ExistingComponentsTest extends TestCase
         $this->delete(route('existing-components.delete', ['scope' => 'raw4']), $this->rawInput + ['no' => '1'])->assertRedirect();
         $this->assertSame(['OTHER4'], DB::connection('oracle')->table('PROJ1_2_DML_SEMI_L1_M4_COMP_ID')->pluck('MASTER_MATERIAL_ID_M4')->all());
     }
+    public function test_admin_deletes_other_creators_raw_links_using_both_procedure_signatures(): void
+    {
+        $this->actingAs(new User(['user_login' => 'admin3', 'role' => 'admin', 'is_active' => true]));
+        $this->insert('PROJ1_2_DML_SEMI_L1_M4_COMP_ID', ['NO' => '1', 'FG_BOM_ID' => 'BFG1', 'SEMI_FG_LV2_BOM_ID' => 'BL2', 'SEMI_FG_LV1_BOM_ID' => 'BL1', 'MASTER_MATERIAL_ID_M4' => 'MASTER4', 'STORE_MATERIAL_ID_M4' => 'RAW4', 'STATUS_ROW' => 'INS', 'USER_CREATE' => 'someone-else']);
+        $this->delete(route('existing-components.delete', ['scope' => 'raw4']), $this->rawInput + ['no' => '1'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(['PROJ1_2_DEL_COMP_BOM_SL1_M4ID', [
+            'P_STORE_MATERIAL_ID_M4' => 'RAW4', 'P_FG_BOM_ID' => 'BFG1', 'P_SEMI_FG_LV2_BOM_ID' => 'BL2', 'P_SEMI_FG_LV1_BOM_ID' => 'BL1', 'P_MASTER_MATERIAL_ID_M4' => 'MASTER4', 'P_STATUS_ROW' => 'INS', 'P_USER_ROLE' => 'admin', 'P_USER_CREATE' => 'admin3',
+        ]], $this->service->calls[0]);
+        $this->app->instance(\App\Http\Controllers\RawChildComponentController::class, new class extends \App\Http\Controllers\RawChildComponentController { public function __construct() {} });
+        $this->insert('PROJ1_2_DML_SEMI_L1_M4_COMP_M4', ['SEMI_FG_LV1_BOM_ID' => 'BL1', 'MASTER_MATERIAL_ID_M4' => 'MASTER4', 'COMP_M4_MATERIAL_ID_M4' => 'CHILD', 'STATUS_ROW' => 'INS', 'USER_CREATE' => 'someone-else']);
+        $this->delete(route('raw-child.delete'), $this->rawInput + ['childId' => 'CHILD', 'P_USER_DELETE' => 'forged'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame(['PROJ1_2_DEL_COMP_BOM_SL1_M4', [
+            'P_FG_BOM_ID' => 'BFG1', 'P_SEMI_FG_LV2_BOM_ID' => 'BL2', 'P_SEMI_FG_LV1_BOM_ID' => 'BL1', 'P_MASTER_MATERIAL_ID_M4' => 'MASTER4', 'P_COMP_M4_MATERIAL_ID_M4' => 'CHILD', 'P_STATUS_ROW' => 'INS', 'P_USER_ROLE_DELETE' => 'admin', 'P_USER_DELETE' => 'admin3',
+        ]], $this->service->calls[1]);
+    }
+
+    public function test_admin_cannot_delete_completed_raw_or_raw_with_exported_parent(): void
+    {
+        $this->actingAs(new User(['user_login' => 'admin3', 'role' => 'admin', 'is_active' => true]));
+        $this->insert('PROJ1_2_DML_SEMI_L1_M4_COMP_ID', ['NO' => '1', 'FG_BOM_ID' => 'BFG1', 'SEMI_FG_LV2_BOM_ID' => 'BL2', 'SEMI_FG_LV1_BOM_ID' => 'BL1', 'MASTER_MATERIAL_ID_M4' => 'MASTER4', 'STORE_MATERIAL_ID_M4' => 'RAW4', 'STATUS_ROW' => 'COM', 'USER_CREATE' => 'other']);
+        $url = route('existing-components.delete', ['scope' => 'raw4']);
+        $this->delete($url, $this->rawInput + ['no' => '1'])->assertSessionHasErrors('componentId');
+        DB::connection('oracle')->table('PROJ1_2_DML_SEMI_L1_M4_COMP_ID')->update(['STATUS_ROW' => 'INS']);
+        DB::connection('oracle')->table('PROJ1_2_DML_SEMI_L1_BOM')->update(['STATUS_ROW' => 'ETS']);
+        $this->delete($url, $this->rawInput + ['no' => '1'])->assertSessionHasErrors('componentId');
+        $this->assertSame([], $this->service->calls);
+    }
+
+    public function test_raw_child_delete_rejects_other_creator_and_completed_rows_even_for_admin(): void
+    {
+        $this->app->instance(\App\Http\Controllers\RawChildComponentController::class, new class extends \App\Http\Controllers\RawChildComponentController { public function __construct() {} });
+        $this->insert('PROJ1_2_DML_SEMI_L1_M4_COMP_M4', ['SEMI_FG_LV1_BOM_ID' => 'BL1', 'MASTER_MATERIAL_ID_M4' => 'MASTER4', 'COMP_M4_MATERIAL_ID_M4' => 'CHILD', 'STATUS_ROW' => 'INS', 'USER_CREATE' => 'other']);
+        $url = route('raw-child.delete');
+        $this->delete($url, $this->rawInput + ['childId' => 'CHILD'])->assertSessionHasErrors('componentId');
+        $this->actingAs(new User(['user_login' => 'admin3', 'role' => 'admin', 'is_active' => true]));
+        foreach (['COM', 'ETS'] as $status) {
+            DB::connection('oracle')->table('PROJ1_2_DML_SEMI_L1_M4_COMP_M4')->update(['STATUS_ROW' => $status]);
+            $this->delete($url, $this->rawInput + ['childId' => 'CHILD'])->assertSessionHasErrors('componentId');
+        }
+        $this->assertSame([], $this->service->calls);
+    }
+
+    public function test_admin_raw_deletes_still_require_each_button_permission(): void
+    {
+        $this->app->instance(\App\Http\Controllers\RawChildComponentController::class, new class extends \App\Http\Controllers\RawChildComponentController { public function __construct() {} });
+        $this->actingAs(new User(['user_login' => 'admin3', 'role' => 'admin', 'is_active' => true]));
+        DB::table('proj1_2_role_privis_button_npd')->whereIn('button_code', ['B033', 'B036'])->update(['can_admin' => 'N']);
+        $this->delete(route('existing-components.delete', ['scope' => 'raw4']), $this->rawInput + ['no' => '1'])->assertForbidden();
+        $this->delete(route('raw-child.delete'), $this->rawInput + ['childId' => 'CHILD'])->assertForbidden();
+        $this->assertSame([], $this->service->calls);
+    }
+
 }

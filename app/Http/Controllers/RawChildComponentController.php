@@ -38,7 +38,7 @@ class RawChildComponentController extends PackMaterialController
             $request->validate(['childId' => ['required', 'string']]);
             $record = $this->rows($context)->whereRaw('TRIM(COMP_M4_MATERIAL_ID_M4) = ?', [$request->childId])->first();
             abort_unless($record, 404);
-            $row = array_change_key_case((array) $record, CASE_UPPER);
+            $row = array_map(fn ($v) => is_string($v) ? trim($v) : $v, array_change_key_case((array) $record, CASE_UPPER));
             if (empty($row['PROD_SUB_CAT'])) {
                 // This is a generated New component: the existing generator prefixes IDs with the four-character product subcategory.
                 $category = DB::connection('oracle')->table('PROJ1_2_COMP_SEMI_L1_V')->whereRaw('TRIM(CODE_SUB_CAT) = ?', [substr(trim($row['COMP_M4_MATERIAL_ID_M4']), 0, 4)])->first();
@@ -55,7 +55,7 @@ class RawChildComponentController extends PackMaterialController
             'subMattype' => $row['SUB_MATTYPE'] ?? '', 'productCat' => $row['PRODUCT_CAT'] ?? '', 'productSubCat' => $row['PROD_SUB_CAT'] ?? '',
             'componentId' => $row['COMP_M4_MATERIAL_ID_M4'] ?? '', 'searchDesc' => $row['SEARCH_DESCRIPTION'] ?? '',
             'fullDescEn' => $row['FULL_DESCRIPTION_EN'] ?? '', 'fullDescTh' => $row['FULL_DESCRIPTION_TH'] ?? '', 'uom' => $row['UOM'] ?? '',
-            'canEdit' => $context['canWrite'] && ($row === null || (($row['STATUS_ROW'] ?? '') === 'INS' && ($row['USER_CREATE'] ?? '') === $request->user()->user_login)),
+            'canEdit' => $context['canWrite'] && ($row === null || ExistingComponentService::canChangeRow($row, $request->user()->user_login, $request->user()->role)),
         ];
         $subMattypes = DB::connection('oracle')->table('PROJ1_2_COMP_SEMI_L1_V')
             ->whereRaw('TRIM(MATTYPE) = ?', ['4'])->whereRaw('TRIM(SUB_MATTYPE) IS NOT NULL')
@@ -82,6 +82,7 @@ class RawChildComponentController extends PackMaterialController
             $saved = (bool) $savedRecord;
             if ($savedRecord) {
                 $stored = array_change_key_case((array) $savedRecord, CASE_UPPER);
+                if (!ExistingComponentService::canChangeRow($stored, $request->user()->user_login, $request->user()->role)) abort(403);
                 if (($stored['PRODUCT_CAT'] ?? $data['productCat']) !== $data['productCat'] || ($stored['PROD_SUB_CAT'] ?? $data['productSubCat']) !== $data['productSubCat']) throw ValidationException::withMessages(['productSubCat' => 'เปลี่ยน category ของ component เดิมไม่ได้']);
             }
             if (!$saved && !DB::connection('oracle')->table('PROJ1_2_DML_SEMI_L1_COMP_M4_TP')->whereRaw('TRIM(MATERIAL_ID_M4_TMP) = ?', [$data['componentId']])->whereRaw('TRIM(USER_CREATE_TMP) = ?', [$request->user()->user_login])->where(fn ($q) => $q->whereNull('STATUS_USED')->orWhere('STATUS_USED', '<>', 'SAVED'))->exists()) throw ValidationException::withMessages(['componentId' => 'Generate component ID ใหม่ก่อนบันทึก']);
@@ -101,9 +102,18 @@ class RawChildComponentController extends PackMaterialController
         DB::connection('oracle')->transaction(function () use ($request) {
             $context = $this->context($request); $service = app(ExistingComponentService::class);
             $service->requireWritable($service->context('raw4', $context, true));
-            $deleted = $this->rows($context)->whereRaw('TRIM(COMP_M4_MATERIAL_ID_M4) = ?', [$request->childId])->where('STATUS_ROW', 'INS')->where('USER_CREATE', $request->user()->user_login)->delete();
-            if ($deleted !== 1) throw ValidationException::withMessages(['componentId' => 'รายการนี้ลบไม่ได้']);
-            DB::connection('oracle')->table('PROJ1_2_TRN_LOG')->insert(['TABLE_NAME_TRN' => 'PROJ1_2_DML_SEMI_L1_M4_COMP_M4', 'TYPE_DML_TRN' => 'DELETE', 'USER_DML_TRN' => $request->user()->user_login, 'USER_ROLE_DML_TRN' => $request->user()->role, 'TIME_DML_TRN' => DB::raw('CURRENT_TIMESTAMP')]);
+            $matches = $this->rows($context)->whereRaw('TRIM(COMP_M4_MATERIAL_ID_M4) = ?', [$request->childId])->lockForUpdate()->get();
+            if ($matches->count() !== 1) throw ValidationException::withMessages(['componentId' => 'รายการนี้ลบไม่ได้']);
+            $row = array_map(fn ($v) => is_string($v) ? trim($v) : $v, array_change_key_case((array) $matches->first(), CASE_UPPER));
+            if (!ExistingComponentService::canChangeRow($row, $request->user()->user_login, $request->user()->role)) {
+                throw ValidationException::withMessages(['componentId' => 'รายการนี้ลบไม่ได้']);
+            }
+            $service->callProcedure('PROJ1_2_DEL_COMP_BOM_SL1_M4', [
+                'P_FG_BOM_ID' => $context['fgBomId'], 'P_SEMI_FG_LV2_BOM_ID' => $context['semiFgLv2BomId'],
+                'P_SEMI_FG_LV1_BOM_ID' => $context['semiFgLv1BomId'], 'P_MASTER_MATERIAL_ID_M4' => $context['masterMaterialId'],
+                'P_COMP_M4_MATERIAL_ID_M4' => $row['COMP_M4_MATERIAL_ID_M4'], 'P_STATUS_ROW' => $row['STATUS_ROW'],
+                'P_USER_ROLE_DELETE' => $request->user()->role, 'P_USER_DELETE' => $request->user()->user_login,
+            ]);
         });
         return redirect($this->back($this->context($request)));
     }

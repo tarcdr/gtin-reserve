@@ -125,7 +125,10 @@ class DashboardController extends Controller
 
     public function view(Request $request): Response
     {
+      $startupError = app(\App\Services\WebStartupService::class)->start($request->user());
+
       return Inertia::render('Dashboard', [
+        'startupError' => $startupError,
         'message' => Dash::query()->value('message') ?: '',
         'messageProj12' => Proj12Dash::query()->value('message') ?: '',
         'summaryHead' => $this->fetchSummaryHead(),

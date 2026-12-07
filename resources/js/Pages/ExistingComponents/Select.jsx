@@ -1,3 +1,4 @@
+import { canChangeComponent } from '@/Utils/canChangeComponent';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, router, useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
@@ -32,7 +33,7 @@ export default function SelectExistingComponent({ auth, scope, context, mode, se
   });
   const option = options.find((item) => item.value === data.componentId);
   const description = isView ? selected?.label || '' : option?.description || '';
-  const canDelete = context.canWrite && selected?.status === 'INS' && !['COM', 'ETS'].includes(selected?.idStatus) && selected?.userCreate === auth.user.user_login;
+  const canDelete = context.canWrite && selected?.status === 'INS' && !['COM', 'ETS'].includes(selected?.idStatus) && (scope === 'raw4' ? canChangeComponent(selected, auth.user) : selected?.userCreate === auth.user.user_login);
 
   useEffect(() => {
     if (isView || step !== 2) return;

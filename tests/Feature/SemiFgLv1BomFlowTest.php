@@ -229,4 +229,22 @@ class SemiFgLv1BomFlowTest extends TestCase
             ->assertRedirect($this->detailUrl('edit'))->assertSessionHasErrors('fullDescEn')->assertSessionHasInput('searchDesc', 'Unsaved');
         $this->assertSame('Saved component', DB::connection('oracle')->table('PROJ1_2_DML_SEMI_L1_COMP_M4')->value('SEARCH_DESCRIPTION'));
     }
+    public function test_admin_can_edit_and_delete_other_creators_but_complete_and_export_lock_detail(): void
+    {
+        $this->createComponent();
+        $this->actingAs(new User(['user_login' => 'admin3', 'role' => 'admin', 'is_active' => true]));
+        $this->get($this->detailUrl())->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('InputData.canEdit', true)->where('InputData.canDelete', true));
+        $this->get($this->detailUrl('edit'))->assertOk();
+        foreach (['COM', 'ETS'] as $status) {
+            DB::connection('oracle')->table('PROJ1_2_DML_SEMI_L1_COMP_M4')->update(['STATUS_ROW' => $status]);
+            $this->get($this->detailUrl())->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('InputData.canEdit', false)->where('InputData.canDelete', false));
+            $this->get($this->detailUrl('edit'))->assertForbidden();
+            $this->delete(route('packmaterial.semi-fg-lv1-bom.component.detail-delete'), $this->input)->assertForbidden();
+        }
+        DB::connection('oracle')->table('PROJ1_2_DML_SEMI_L1_COMP_M4')->update(['STATUS_ROW' => 'INS']);
+        DB::connection('oracle')->table('PROJ1_2_DML_FG_MATTYPE_1')->update(['STATUS_ROW' => 'COM']);
+        $this->get($this->detailUrl())->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('InputData.canEdit', false)->where('InputData.canDelete', false));
+        $this->get($this->detailUrl('edit'))->assertForbidden();
+    }
+
 }

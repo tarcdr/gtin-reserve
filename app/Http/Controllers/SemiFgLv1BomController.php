@@ -41,8 +41,8 @@ class SemiFgLv1BomController extends PackMaterialController
 
   private function canChange(Request $request, array $context, array $component): bool
   {
-    return $context['canWrite'] && ($component['STATUS_ROW'] ?? '') === 'INS'
-      && ($component['USER_CREATE'] ?? '') === $request->user()?->user_login;
+    return $context['canWrite'] && ExistingComponentService::canChangeRow($component,
+      (string) $request->user()?->user_login, (string) $request->user()?->role);
   }
 
   private function detailParameters(array $context, string $componentId, string $mode = 'view'): array

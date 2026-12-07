@@ -9,8 +9,8 @@ use Illuminate\Support\Facades\Redirect;
 use Inertia\Inertia;
 use Inertia\Response;
 use Illuminate\Support\Facades\DB;
-use App\Models\Material;
-use App\Models\Mattype;
+use App\Models\GtinMaterial;
+use App\Models\GtinMattype;
 use App\Models\TradingUnit;
 use App\Models\Gtin;
 use App\Models\Proj1BrandGtingV;
@@ -124,13 +124,13 @@ class RequestFormController extends Controller
             "code" => $b->brand
           ]);
         }
-        foreach (Mattype::all() as $m) {
+        foreach (GtinMattype::all() as $m) {
           array_push($mattype, [
             "code" => $m->mat_type,
             "name" => $m->mat_type . ' - ' . $m->mat_type_description,
           ]);
         }
-        foreach (Material::select('material_id')->where('brand', $request->brand)->where('mattype_full', $request->mattype)->groupBy('material_id')->orderBy('material_id')->get() as $m) {
+        foreach (GtinMaterial::select('material_id')->where('brand', $request->brand)->where('mat_type', $request->mattype)->groupBy('material_id')->orderBy('material_id')->get() as $m) {
           array_push($materials, [
             "material_id" => $m->material_id,
           ]);

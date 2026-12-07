@@ -11,7 +11,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const require = createRequire(import.meta.url);
 const result = await build({
     stdin: {
-        contents: "export { ButtonPermissionContext } from './resources/js/Utils/ButtonPermissionContext.js'; export { default as PermissionButton } from './resources/js/Components/PrimaryButton.jsx'; export { default as GtinReport } from './resources/js/Pages/Report.jsx'; export { default as FgPage } from './resources/js/Pages/PackMaterial/FgBom.jsx'; export { default as ProductPage } from './resources/js/Pages/Product/Detail.jsx'; export { default as Page } from './resources/js/Pages/PackMaterial/SemiFgLv1Bom.jsx'; export { default as Form } from './resources/js/Components/BomMaterialForm.jsx'; export { default as RawPage } from './resources/js/Pages/ExistingComponents/RawNew.jsx'; export { default as ExistingPage } from './resources/js/Pages/ExistingComponents/Select.jsx'; export { default as LevelForm } from './resources/js/Components/MaterialLevelForm.jsx'; export { ExportTabHistoryContent, formatAuditTime } from './resources/js/Components/ExportTabHistory.jsx'; export { default as UserManagement } from './resources/js/Pages/Admin/UserManagement.jsx'; export { default as NavLayout } from './resources/js/Layouts/AuthenticatedLayout.jsx';",
+        contents: "export { ButtonPermissionContext } from './resources/js/Utils/ButtonPermissionContext.js'; export { default as PermissionButton } from './resources/js/Components/PrimaryButton.jsx'; export { default as GtinReport } from './resources/js/Pages/Report.jsx'; export { default as FgPage } from './resources/js/Pages/PackMaterial/FgBom.jsx'; export { default as ProductPage } from './resources/js/Pages/Product/Detail.jsx'; export { default as Page } from './resources/js/Pages/PackMaterial/SemiFgLv1Bom.jsx'; export { default as Form } from './resources/js/Components/BomMaterialForm.jsx'; export { default as RawPage } from './resources/js/Pages/ExistingComponents/RawNew.jsx'; export { default as ExistingPage } from './resources/js/Pages/ExistingComponents/Select.jsx'; export { default as LevelForm } from './resources/js/Components/MaterialLevelForm.jsx'; export { ExportTabHistoryContent, formatAuditTime } from './resources/js/Components/ExportTabHistory.jsx'; export { default as UserManagement } from './resources/js/Pages/Admin/UserManagement.jsx'; export { default as NavLayout } from './resources/js/Layouts/AuthenticatedLayout.jsx'; export { default as DashboardPage } from './resources/js/Pages/Dashboard.jsx';",
         resolveDir: root,
     },
     bundle: true, write: false, platform: 'node', format: 'cjs', packages: 'external', jsx: 'automatic',
@@ -45,8 +45,11 @@ const result = await build({
     }],
 });
 const module = { exports: {} };
-new Function('require', 'module', 'exports', result.outputFiles[0].text)(require, module, module.exports);
-const { ButtonPermissionContext, PermissionButton, GtinReport, FgPage, ProductPage, Page, Form, RawPage, ExistingPage, LevelForm, NavLayout, UserManagement, ExportTabHistoryContent, formatAuditTime } = module.exports;
+new Function('require', 'module', 'exports', result.outputFiles[0].text)((id) => {
+    const dependency = require(id);
+    return id === 'html-react-parser' ? dependency.default : dependency;
+}, module, module.exports);
+const { DashboardPage, ButtonPermissionContext, PermissionButton, GtinReport, FgPage, ProductPage, Page, Form, RawPage, ExistingPage, LevelForm, NavLayout, UserManagement, ExportTabHistoryContent, formatAuditTime } = module.exports;
 const input = {
     fgMaterialId: 'FG1', fgBomId: 'BFG1', semiFgLv2BomId: 'BL2', semiFgLvBomId: 'BL1', levelMaterialId: 'L1',
     componentId: '400200004', mattype: '4', subMattype: '0', productCat: '40', productSubCat: '4002',
@@ -442,4 +445,31 @@ test('Account Management displays all seven database role rows including OTH', (
         previous = position;
     }
     assert.match(html, /<option value="oth">OTH<\/option>/);
+});
+
+
+test('Dashboard displays startup P_ERROR as escaped alert text', () => {
+    const previousRoute = globalThis.route;
+    globalThis.route = name => '/' + name;
+    try {
+    const html = renderToStaticMarkup(React.createElement(DashboardPage, {
+        auth: { user: { user_login: 'admin3', role: 'admin' } }, startupError: '<script>ERROR</script>',
+    }));
+    assert.match(html, /role="alert"[^>]*>&lt;script&gt;ERROR&lt;\/script&gt;/);
+    assert.doesNotMatch(html, /<script>ERROR/);
+    } finally { globalThis.route = previousRoute; }
+});
+
+test('Raw Existing delete confirmation allows ADMIN across creators but locks completed rows', () => {
+    const props = {
+        auth: { user: { user_login: 'admin3', role: 'admin' } }, scope: 'raw4', mode: 'delete',
+        context: { canWrite: true, fgMaterialId: 'FG1', fgBomId: 'BFG1', semiFgLv1BomId: 'BL1', masterMaterialId: 'MASTER4' },
+        selected: { no: '1', code: 'RAW4', status: 'INS', userCreate: 'other' }, backUrl: '/',
+    };
+    const renderDelete = overrides => renderToStaticMarkup(React.createElement(ExistingPage, { ...props, ...overrides }));
+    assert.doesNotMatch(renderDelete({}), /<button[^>]*disabled=""[^>]*>DELETE/);
+    for (const status of ['COM', 'ETS']) {
+        assert.match(renderDelete({ selected: { ...props.selected, status } }), /<button[^>]*disabled=""[^>]*>DELETE/);
+    }
+    assert.match(renderDelete({ context: { ...props.context, canWrite: false } }), /<button[^>]*disabled=""[^>]*>DELETE/);
 });
