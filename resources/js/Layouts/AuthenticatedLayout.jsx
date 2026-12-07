@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import ApplicationLogo from '@/Components/ApplicationLogo';
 import Dropdown from '@/Components/Dropdown';
 import Modal from '@/Components/Modal';
+import DatabaseErrorContent from '@/Components/DatabaseErrorContent';
 import NavLink from '@/Components/NavLink';
 import ResponsiveNavLink from '@/Components/ResponsiveNavLink';
 import PageIdentity from '@/Components/PageIdentity';
@@ -47,7 +48,7 @@ function UserAvatar({ user }) {
 
 export default function Authenticated({ user, header, pageIdentity = null, onExportTabAccessChange, showDatabaseErrorModal = true, errorMessage = '', children }) {
     const [showingNavigationDropdown, setShowingNavigationDropdown] = useState(false);
-    const [databaseError, setDatabaseError] = useState('');
+    const [databaseError, setDatabaseError] = useState(null);
     const { flash, overviewFlow, errors, features, auth } = usePage().props;
     const [buttonPermissions, setButtonPermissions] = useState(auth?.buttonPermissions);
     useEffect(() => setButtonPermissions(auth?.buttonPermissions), [auth?.buttonPermissions]);
@@ -81,7 +82,7 @@ export default function Authenticated({ user, header, pageIdentity = null, onExp
     useEffect(() => {
         const nextError = errorMessage || flash?.error || '';
         if (nextError) {
-            setDatabaseError(nextError);
+            setDatabaseError({ message: nextError, procedure: flash?.deleteDebug?.program || '' });
         }
     }, [flash, errorMessage, errors]);
 
@@ -437,21 +438,15 @@ export default function Authenticated({ user, header, pageIdentity = null, onExp
 
             <Modal
                 show={showDatabaseErrorModal && Boolean(databaseError)}
-                onClose={() => setDatabaseError('')}
-                maxWidth="lg"
+                onClose={() => setDatabaseError(null)}
+                maxWidth="2xl"
+                panelClassName="!rounded-2xl"
             >
-                <div className="p-6">
-                    <h3 className="text-lg font-bold text-red-700">Database Error</h3>
-                    <p className="mt-3 text-sm font-medium text-gray-700 whitespace-pre-wrap">
-                        {databaseError}
-                    </p>
-
-                    <div className="mt-6 flex justify-end">
-                        <SecondaryButton type="button" onClick={() => setDatabaseError('')}>
-                            Close
-                        </SecondaryButton>
-                    </div>
-                </div>
+                <DatabaseErrorContent
+                    message={databaseError?.message || ''}
+                    procedure={databaseError?.procedure || ''}
+                    onClose={() => setDatabaseError(null)}
+                />
             </Modal>
         </div>
         </ButtonPermissionContext.Provider>

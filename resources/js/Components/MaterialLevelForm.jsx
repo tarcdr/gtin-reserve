@@ -1,3 +1,4 @@
+import DatabaseErrorContent from '@/Components/DatabaseErrorContent';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import InputError from '@/Components/InputError';
@@ -843,7 +844,14 @@ export default function MaterialLevelForm({
           <p className="text-gray-600">Please wait while {completeLabel} is being processed.</p>
         </div>
       </Modal>
-      <Modal show={Boolean(completeResult)} maxWidth="md">
+      <Modal show={Boolean(completeResult)} maxWidth={completeResult?.type === 'error' ? '2xl' : 'md'} panelClassName={completeResult?.type === 'error' ? '!rounded-2xl' : ''}>
+        {completeResult?.type === 'error' ? (
+          <DatabaseErrorContent
+            message={completeResult.message}
+            procedure={completeResult.procedure}
+            onClose={() => setCompleteResult(null)}
+          />
+        ) : (
         <div className="p-6 space-y-4">
           <h2 className={`text-xl font-semibold ${completeResult?.type === 'success' ? 'text-green-700' : 'text-red-700'}`}>
             {capitalizeFirstLetter(completeResult?.type)}
@@ -853,6 +861,7 @@ export default function MaterialLevelForm({
             <PrimaryButton type="button" onClick={() => setCompleteResult(null)}>OK</PrimaryButton>
           </div>
         </div>
+        )}
       </Modal>
     </AuthenticatedLayout>
   );
