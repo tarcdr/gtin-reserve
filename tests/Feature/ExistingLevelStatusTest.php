@@ -51,6 +51,35 @@ class ExistingLevelStatusTest extends TestCase
         ]);
     }
 
+    public function test_existing_lv1_can_be_deleted_by_a_different_creator(): void
+    {
+        $db = DB::connection('oracle');
+        foreach (['PROJ1_2_DML_SEMI_L1_COMP_ID', 'PROJ1_2_DML_SEMI_L1_ID_EXIST', 'PROJ1_2_DML_SEMI_L1_BOM_EXIST'] as $table) {
+            $db->getSchemaBuilder()->create($table, function (Blueprint $schema) {
+                foreach (['FG_BOM_ID', 'SEMI_FG_LV2_BOM_ID', 'SEMI_FG_LV1_BOM_ID', 'SEMI_FG_LV1_BOM_ID_EXIST'] as $column) $schema->string($column)->nullable();
+            });
+        }
+        $db->getSchemaBuilder()->create('PROJ1_2_TRN_LOG', function (Blueprint $schema) {
+            foreach (['TABLE_NAME_TRN', 'TYPE_DML_TRN', 'USER_DML_TRN', 'USER_ROLE_DML_TRN', 'TIME_DML_TRN'] as $column) $schema->string($column)->nullable();
+        });
+        $row = ['FG_BOM_ID' => 'BFG', 'SEMI_FG_LV2_BOM_ID' => 'BL2', 'SEMI_FG_LV1_BOM_ID_EXIST' => 'EXISTING'];
+        foreach (['ID', 'BOM'] as $kind) $db->table("PROJ1_2_DML_SEMI_L1_{$kind}_EXIST")->insert($row);
+        $parents = \Mockery::mock(BomContextService::class);
+        $parents->shouldReceive('level')->once()->andReturn([
+            'no' => '1', 'bomId' => 'EXISTING', 'semiFgLv2BomId' => 'BL2',
+            'userCreate' => 'another-user', 'statusRow' => 'INS', 'idStatus' => 'INS',
+        ]);
+        $service = new class(new ExistingComponentService, $parents) extends ExistingLevelService {
+            public function context(int $level, array $input, bool $lock = false): array
+            {
+                return $input + ['canWrite' => true];
+            }
+        };
+        $service->delete(1, $this->input, 'tester', 'RD');
+        foreach (['ID', 'BOM'] as $kind) $this->assertSame(0, $db->table("PROJ1_2_DML_SEMI_L1_{$kind}_EXIST")->count());
+        $this->assertSame(['tester', 'tester'], $db->table('PROJ1_2_TRN_LOG')->pluck('USER_DML_TRN')->all());
+    }
+
     public static function closedCases(): array
     {
         $cases = [];
