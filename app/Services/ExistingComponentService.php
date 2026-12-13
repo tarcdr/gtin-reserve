@@ -269,6 +269,32 @@ class ExistingComponentService
         }
     }
 
+    public function callDeleteProcedure(string $procedure, array $bindings): void
+    {
+        $result = $this->executeDeleteProcedure($procedure, $bindings);
+        $error = trim((string) $result['error']);
+        if ($error !== '') {
+            throw ValidationException::withMessages(['componentId' => $error]);
+        }
+        if ((int) $result['countRow'] <= 0) {
+            throw ValidationException::withMessages(['componentId' => 'Procedure ไม่รายงานแถวที่ลบ (P_CNT_ROW = 0) กรุณาตรวจสอบรายการและเงื่อนไขในฐานข้อมูล']);
+        }
+    }
+
+    protected function executeDeleteProcedure(string $procedure, array $bindings): array
+    {
+        $statement = DB::connection('oracle')->getPdo()->prepare('BEGIN '.$procedure.'('.implode(', ', array_map(fn ($name) => $name.' => :'.$name, array_keys($bindings))).', P_CNT_ROW => :P_CNT_ROW, P_ERROR => :P_ERROR); END;');
+        foreach ($bindings as $name => $value) {
+            $statement->bindValue(':'.$name, trim((string) $value), PDO::PARAM_STR);
+        }
+        $countRow = 0;
+        $error = '';
+        $statement->bindParam(':P_CNT_ROW', $countRow, PDO::PARAM_INT | PDO::PARAM_INPUT_OUTPUT, 20);
+        $statement->bindParam(':P_ERROR', $error, PDO::PARAM_STR | PDO::PARAM_INPUT_OUTPUT, 4000);
+        $statement->execute();
+        return ['countRow' => $countRow, 'error' => $error];
+    }
+
     public static function canChangeRow(array $row, string $user, string $role): bool
     {
         return trim((string) ($row['STATUS_ROW'] ?? '')) === 'INS'
@@ -303,6 +329,23 @@ class ExistingComponentService
                 $query = $this->trimmed($query, 'USER_CREATE', $user);
             }
             $query = $this->trimmed($query, 'STATUS_ROW', 'INS');
+            if (in_array($scope, ['semi1', 'semi2'], true)) {
+                $matches = $query->lockForUpdate()->get();
+                if ($matches->count() !== 1) throw ValidationException::withMessages(['componentId' => 'ไม่พบรายการเดียวที่ลบได้ กรุณาตรวจสอบรายการ สถานะ และผู้สร้าง']);
+                $row = array_map(fn ($value) => is_string($value) ? trim($value) : $value, array_change_key_case((array) $matches->first(), CASE_UPPER));
+                $bindings = $scope === 'semi1' ? [
+                    'P_MAT_ID_M4_EXIST' => $row[$config['id']],
+                    'P_FG_BOM_ID' => $context['fgBomId'],
+                    'P_SEMI_FG_LV2_BOM_ID' => $context['semiFgLv2BomId'],
+                    'P_SEMI_FG_LV1_BOM_ID' => $context['semiFgLv1BomId'],
+                ] : [
+                    'P_MATERIAL_ID_M5_EXIST' => $row[$config['id']],
+                    'P_FG_BOM_ID' => $context['fgBomId'],
+                    'P_SEMI_FG_LV2_BOM_ID' => $context['semiFgLv2BomId'],
+                ];
+                $this->callDeleteProcedure($scope === 'semi1' ? 'PROJ1_2_DEL_COMP_BOM_SEM1_EXIS' : 'PROJ1_2_DEL_COMP_BOM_SEM2_EXIS', $bindings + ['P_USER_ROLE' => $role, 'P_USER' => $user]);
+                return;
+            }
             if ($query->delete() !== 1) {
                 throw ValidationException::withMessages(['componentId' => 'ไม่พบรายการที่ลบได้ หรือรายการนี้ไม่ได้สร้างโดยคุณ']);
             }

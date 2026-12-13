@@ -65,6 +65,18 @@ class ExistingComponentsTest extends TestCase
             public bool $contextUnavailableAfterDelete = false;
             public bool $procedureError = false;
             public bool $databaseError = false;
+            protected function executeDeleteProcedure(string $procedure, array $bindings): array
+            {
+                $this->calls[] = [$procedure, $bindings];
+                $level = $procedure === 'PROJ1_2_DEL_COMP_BOM_SEM1_EXIS' ? 1 : 2;
+                $table = $level === 1 ? 'PROJ1_2_DML_SEMI_L1_COMP_ID' : 'PROJ1_2_DML_SEMI_L2_COMP_MATID';
+                $query = DB::connection('oracle')->table($table)
+                    ->where('FG_BOM_ID', $bindings['P_FG_BOM_ID'])
+                    ->where('SEMI_FG_LV2_BOM_ID', $bindings['P_SEMI_FG_LV2_BOM_ID']);
+                if ($level === 1) $query->where('SEMI_FG_LV1_BOM_ID', $bindings['P_SEMI_FG_LV1_BOM_ID']);
+                $query->where($level === 1 ? 'MATERIAL_ID_M4_EXIST' : 'MATERIAL_ID_M5_EXISTING', $bindings[$level === 1 ? 'P_MAT_ID_M4_EXIST' : 'P_MATERIAL_ID_M5_EXIST']);
+                return ['countRow' => $query->delete(), 'error' => ''];
+            }
             public function context(string $scope, array $input, bool $lock = false): array
             {
                 if ($this->contextUnavailableAfterDelete && collect($this->calls)->contains(fn ($call) => str_starts_with($call[0], 'PROJ1_2_DEL_'))) abort(404);

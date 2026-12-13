@@ -69,15 +69,21 @@ class ExistingLevelStatusTest extends TestCase
             'no' => '1', 'bomId' => 'EXISTING', 'semiFgLv2BomId' => 'BL2',
             'userCreate' => 'another-user', 'statusRow' => 'INS', 'idStatus' => 'INS',
         ]);
-        $service = new class(new ExistingComponentService, $parents) extends ExistingLevelService {
+        $components = \Mockery::mock(ExistingComponentService::class)->makePartial();
+        $components->shouldReceive('callDeleteProcedure')->once()->with('PROJ1_2_DEL_BOM_SEMI_L1_EXIST', [
+            'P_FG_BOM_ID' => 'BFG', 'P_SEMI_FG_LV2_BOM_ID' => 'BL2', 'P_SEMI_FG_LV1_BOM_ID_EXIST' => 'EXISTING',
+            'P_USER_ROLE' => 'RD', 'P_USER' => 'tester',
+        ]);
+        $service = new class($components, $parents) extends ExistingLevelService {
             public function context(int $level, array $input, bool $lock = false): array
             {
                 return $input + ['canWrite' => true];
             }
         };
         $service->delete(1, $this->input, 'tester', 'RD');
-        foreach (['ID', 'BOM'] as $kind) $this->assertSame(0, $db->table("PROJ1_2_DML_SEMI_L1_{$kind}_EXIST")->count());
-        $this->assertSame(['tester', 'tester'], $db->table('PROJ1_2_TRN_LOG')->pluck('USER_DML_TRN')->all());
+        // Only the procedure owns the mutation and audit log; the app must not duplicate them.
+        foreach (['ID', 'BOM'] as $kind) $this->assertSame(1, $db->table("PROJ1_2_DML_SEMI_L1_{$kind}_EXIST")->count());
+        $this->assertSame(0, $db->table('PROJ1_2_TRN_LOG')->count());
     }
 
     public static function closedCases(): array

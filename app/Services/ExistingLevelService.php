@@ -113,11 +113,10 @@ class ExistingLevelService
                 if ($level === 1) $q->whereRaw('TRIM(SEMI_FG_LV2_BOM_ID) = ?', [$context['semiFgLv2BomId']]);
                 if ($q->exists()) throw ValidationException::withMessages(['componentId' => 'ลบรายการลูกก่อนลบ BOM นี้']);
             }
-            foreach (['ID', 'BOM'] as $kind) {
-                $table = "PROJ1_2_DML_SEMI_L{$level}_{$kind}_EXIST";
-                $db->table($table)->whereRaw('TRIM(FG_BOM_ID) = ?', [$context['fgBomId']])->whereRaw("TRIM(SEMI_FG_LV{$level}_BOM_ID_EXIST) = ?", [$link['bomId']])->when($level === 1, fn ($q) => $q->whereRaw('TRIM(SEMI_FG_LV2_BOM_ID) = ?', [$context['semiFgLv2BomId']]))->delete();
-                $db->table('PROJ1_2_TRN_LOG')->insert(['TABLE_NAME_TRN' => $table, 'TYPE_DML_TRN' => 'DELETE', 'USER_DML_TRN' => $user, 'USER_ROLE_DML_TRN' => $role, 'TIME_DML_TRN' => DB::raw('CURRENT_TIMESTAMP')]);
-            }
+            $bindings = ['P_FG_BOM_ID' => $context['fgBomId']];
+            if ($level === 1) $bindings['P_SEMI_FG_LV2_BOM_ID'] = $context['semiFgLv2BomId'];
+            $bindings["P_SEMI_FG_LV{$level}_BOM_ID_EXIST"] = $link['bomId'];
+            $this->components->callDeleteProcedure("PROJ1_2_DEL_BOM_SEMI_L{$level}_EXIST", $bindings + ['P_USER_ROLE' => $role, 'P_USER' => $user]);
         });
     }
 }
