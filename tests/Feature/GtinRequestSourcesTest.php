@@ -19,11 +19,11 @@ class GtinRequestSourcesTest extends TestCase
         $pdo = DB::connection('oracle')->getPdo();
         $pdo->exec("CREATE TABLE PROJ1_BRAND_GTIN_V (brand TEXT);
             CREATE TABLE PROJ1_MATTYPE_V (mat_type TEXT, mat_type_description TEXT);
-            CREATE TABLE PROJ1_MATERIAL_V (material_id TEXT, brand TEXT, mat_type TEXT);
+            CREATE TABLE PROJ1_MATERIAL_ID_V (material_id TEXT, brand TEXT, mat_type TEXT);
             CREATE TABLE proj1_trading_unit (trading_unit TEXT, type_gtin_unit TEXT);
             INSERT INTO PROJ1_BRAND_GTIN_V VALUES ('BR');
             INSERT INTO PROJ1_MATTYPE_V VALUES ('10', 'FG');
-            INSERT INTO PROJ1_MATERIAL_V VALUES ('MATCH', 'BR', '10'), ('OTHER', 'BR', '20'), ('FOREIGN', 'ZZ', '10');
+            INSERT INTO PROJ1_MATERIAL_ID_V VALUES ('MATCH', 'BR', '10'), ('OTHER', 'BR', '20'), ('FOREIGN', 'ZZ', '10');
             INSERT INTO proj1_trading_unit VALUES ('Box', '2'), ('Pcs', '1');");
         $request = Request::create('/request', 'GET', ['brand' => 'BR', 'mattype' => '10', 'P_USER' => 'forged']);
         $request->setUserResolver(fn () => new User(['user_login' => 'tester']));
