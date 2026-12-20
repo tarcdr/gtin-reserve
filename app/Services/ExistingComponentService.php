@@ -322,13 +322,26 @@ class ExistingComponentService
                 ]);
                 return;
             }
-            // Existing FG delete procedures target NEW components only. Delete the selected existing link, not the master material.
+            // Resolve the selected existing link before calling its delete procedure.
             $query = $this->trimmed($this->scopedRows($scope, $context), 'NO', $input['no']);
             $query = $this->trimmed($query, $config['id'], $input['componentId']);
             if (!in_array($scope, ['fg', 'semi1', 'semi2'], true) || strtolower(trim($role)) !== 'admin') {
                 $query = $this->trimmed($query, 'USER_CREATE', $user);
             }
             $query = $this->trimmed($query, 'STATUS_ROW', 'INS');
+            if ($scope === 'fg') {
+                $matches = $query->lockForUpdate()->get();
+                if ($matches->count() !== 1) throw ValidationException::withMessages(['componentId' => 'ไม่พบรายการเดียวที่ลบได้ กรุณาตรวจสอบรายการ สถานะ และผู้สร้าง']);
+                $row = array_change_key_case((array) $matches->first(), CASE_UPPER);
+                $this->callDeleteProcedure('PROJ1_2_DEL_COMP_BOMFG_ID', [
+                    'P_FG_COMP_MAT_ID' => trim((string) $row[$config['id']]),
+                    'P_FG_BOM_ID' => $context['fgBomId'],
+                    'P_FG_ID' => $context['fgMaterialId'],
+                    'P_USER_ROLE' => $role,
+                    'P_USER' => $user,
+                ]);
+                return;
+            }
             if (in_array($scope, ['semi1', 'semi2'], true)) {
                 $matches = $query->lockForUpdate()->get();
                 if ($matches->count() !== 1) throw ValidationException::withMessages(['componentId' => 'ไม่พบรายการเดียวที่ลบได้ กรุณาตรวจสอบรายการ สถานะ และผู้สร้าง']);

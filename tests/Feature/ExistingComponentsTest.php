@@ -68,6 +68,13 @@ class ExistingComponentsTest extends TestCase
             protected function executeDeleteProcedure(string $procedure, array $bindings): array
             {
                 $this->calls[] = [$procedure, $bindings];
+                if ($procedure === 'PROJ1_2_DEL_COMP_BOMFG_ID') {
+                    $this->assertFgDeleteBindings($bindings);
+                    $count = DB::connection('oracle')->table('PROJ1_2_DML_FG_COMP_MAT_ID')
+                        ->where('FG_BOM_ID', $bindings['P_FG_BOM_ID'])->where('COMPONENT_MAT_ID', $bindings['P_FG_COMP_MAT_ID'])->delete();
+                    DB::connection('oracle')->table('PROJ1_2_TRN_LOG')->insert(['TABLE_NAME_TRN' => 'PROJ1_2_DML_FG_COMP_MAT_ID', 'TYPE_DML_TRN' => 'DELETE']);
+                    return ['countRow' => $count, 'error' => ''];
+                }
                 $level = $procedure === 'PROJ1_2_DEL_COMP_BOM_SEM1_EXIS' ? 1 : 2;
                 $table = $level === 1 ? 'PROJ1_2_DML_SEMI_L1_COMP_ID' : 'PROJ1_2_DML_SEMI_L2_COMP_MATID';
                 $query = DB::connection('oracle')->table($table)
@@ -76,6 +83,11 @@ class ExistingComponentsTest extends TestCase
                 if ($level === 1) $query->where('SEMI_FG_LV1_BOM_ID', $bindings['P_SEMI_FG_LV1_BOM_ID']);
                 $query->where($level === 1 ? 'MATERIAL_ID_M4_EXIST' : 'MATERIAL_ID_M5_EXISTING', $bindings[$level === 1 ? 'P_MAT_ID_M4_EXIST' : 'P_MATERIAL_ID_M5_EXIST']);
                 return ['countRow' => $query->delete(), 'error' => ''];
+            }
+            private function assertFgDeleteBindings(array $bindings): void
+            {
+                \PHPUnit\Framework\Assert::assertSame('FG1', $bindings['P_FG_ID']);
+                \PHPUnit\Framework\Assert::assertSame(['P_FG_COMP_MAT_ID', 'P_FG_BOM_ID', 'P_FG_ID', 'P_USER_ROLE', 'P_USER'], array_keys($bindings));
             }
             public function context(string $scope, array $input, bool $lock = false): array
             {
